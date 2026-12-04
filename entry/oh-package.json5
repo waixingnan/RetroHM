@@ -1,0 +1,11 @@
+{
+  "name": "entry",
+  "version": "1.0.0",
+  "description": "RetroHM 模拟器应用主模块：ArkTS UI 外壳 + libretro 原生宿主。",
+  "main": "",
+  "author": "",
+  "license": "",
+  "dependencies": {
+    "libretrohost.so": "file:./src/main/cpp/types/libretrohost"
+  }
+}

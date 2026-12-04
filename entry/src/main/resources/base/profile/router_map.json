@@ -1,0 +1,39 @@
+{
+  "routerMap": [
+    {
+      "buildFunction": "ScreenFilterBuilder",
+      "name": "ScreenFilter",
+      "pageSourceFile": "src/main/ets/pages/ScreenFilter.ets"
+    },
+    {
+      "buildFunction": "SettingsBuilder",
+      "name": "Settings",
+      "pageSourceFile": "src/main/ets/pages/Settings.ets"
+    },
+    {
+      "buildFunction": "ThemeSettingsBuilder",
+      "name": "ThemeSettings",
+      "pageSourceFile": "src/main/ets/pages/ThemeSettings.ets"
+    },
+    {
+      "buildFunction": "PadLayoutBuilder",
+      "name": "PadLayout",
+      "pageSourceFile": "src/main/ets/pages/PadLayout.ets"
+    },
+    {
+      "buildFunction": "AboutBuilder",
+      "name": "About",
+      "pageSourceFile": "src/main/ets/pages/About.ets"
+    },
+    {
+      "buildFunction": "PrivacyPolicyBuilder",
+      "name": "PrivacyPolicy",
+      "pageSourceFile": "src/main/ets/pages/PrivacyPolicy.ets"
+    },
+    {
+      "buildFunction": "GameDetailBuilder",
+      "name": "GameDetail",
+      "pageSourceFile": "src/main/ets/pages/GameDetail.ets"
+    }
+  ]
+}

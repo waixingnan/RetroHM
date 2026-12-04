@@ -1,0 +1,41 @@
+/node_modules
+/oh_modules
+/local.properties
+/.idea
+**/build
+/.hvigor
+.cxx
+/.clangd
+/.clang-format
+/.clang-tidy
+**/.test
+/.appanalyzer
+/.cache
+
+# 商店海报产物（本机构成，不入库）
+/store-posters/
+
+# 签名证书与私钥（敏感，严禁入库）
+/证书文件/
+*.p12
+*.cer
+*.p7b
+*.csr
+
+# 个人隐私材料（软著申请材料，含身份证等）
+/软著材料/
+
+# 环境变量与密钥
+.env
+.env.*
+
+# DevEco / 工具临时产物
+/.deveco/
+/.deveco-tmp/
+*.tsbuildinfo
+
+# 打包产物
+/版本/
+*.app
+*.hap
+*.zip

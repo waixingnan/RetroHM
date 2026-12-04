@@ -1,0 +1,6 @@
+{
+  "name": "libretrohost.so",
+  "types": "./index.d.ts",
+  "version": "1.0.0",
+  "description": "RetroHM libretro 宿主 NAPI 模块类型声明"
+}

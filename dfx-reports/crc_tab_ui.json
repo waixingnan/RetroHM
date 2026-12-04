@@ -1,0 +1,131 @@
+{
+  "schemaVersion": 2,
+  "status": "ok",
+  "producer": {
+    "tool": "recognize_ui_components",
+    "model": "Qwen3_5_397B_A17B_w8a8_single",
+    "invocationId": "bbebfc48-2006-4318-9376-360cc4113716",
+    "createdAt": "2026-11-19T09:14:57.752Z"
+  },
+  "inputs": {
+    "image": {
+      "path": "dfx-reports/crc_tab.jpeg",
+      "sha256": "603a0bfc86612d9a8859d769413c27762f2b5a80e2c2dadf6660d507509725ae"
+    },
+    "requirements": {
+      "text": "描述当前界面：选中的分类页签是哪个？游戏列表条目数量，每个条目左侧显示的是图片封面还是色块占位图？底部导航状态。",
+      "sha256": "fa3f8e15911135ec311753ecf992c6c52438ba34241f51fac7f6e0b345ebc70d"
+    }
+  },
+  "analysis": {
+    "canvas": {
+      "width": 1260,
+      "height": 2844
+    },
+    "visible_components": [
+      {
+        "id": "component-1",
+        "name": "顶部标题栏",
+        "visual_evidence": "屏幕左上角显示大号文本“游戏”，右上角有一个圆形的“+”号按钮。",
+        "component_candidates": [
+          {
+            "name": "Row",
+            "confidence": 0.9,
+            "reason": "用于水平排列标题文本和右侧操作按钮的布局容器。"
+          },
+          {
+            "name": "Text",
+            "confidence": 0.95,
+            "reason": "用于显示“游戏”标题文本。"
+          },
+          {
+            "name": "Button",
+            "confidence": 0.9,
+            "reason": "右上角的圆形加号图标通常作为添加功能的按钮。"
+          }
+        ]
+      },
+      {
+        "id": "component-2",
+        "name": "分类标签栏",
+        "visual_evidence": "标题下方有一排文本标签（GB/GBC, FC/NES, SFC/SNES, MD），其中“FC/NES”下方有蓝色下划线且文字为蓝色，表示选中状态。",
+        "component_candidates": [
+          {
+            "name": "Tabs",
+            "confidence": 0.95,
+            "reason": "这是典型的标签页导航组件，用于在不同分类间切换，支持选中态指示器。"
+          },
+          {
+            "name": "Row",
+            "confidence": 0.8,
+            "reason": "如果未使用标准 Tabs 组件，可能是通过 Row 布局手动排列的 Text 组件。"
+          }
+        ]
+      },
+      {
+        "id": "component-3",
+        "name": "游戏列表项",
+        "visual_evidence": "屏幕中间显示两个白色圆角矩形卡片，每个卡片左侧是蓝色背景带字母的图标（色块占位图），中间是文件名和大小，右侧是“NES”标签和星形图标。",
+        "component_candidates": [
+          {
+            "name": "List",
+            "confidence": 0.95,
+            "reason": "垂直排列的多个相似条目，符合列表组件的特征。"
+          },
+          {
+            "name": "ListItem",
+            "confidence": 0.95,
+            "reason": "列表中的每一个独立条目。"
+          },
+          {
+            "name": "Row",
+            "confidence": 0.9,
+            "reason": "列表项内部采用水平布局排列图标、文本和右侧操作区。"
+          },
+          {
+            "name": "Image",
+            "confidence": 0.8,
+            "reason": "左侧的蓝色方块可能是 Image 组件加载的占位图，或者是带有背景色的 Text 组件。"
+          },
+          {
+            "name": "Badge",
+            "confidence": 0.85,
+            "reason": "右侧蓝色的“NES”小标签符合徽章组件的视觉特征。"
+          },
+          {
+            "name": "SymbolGlyph",
+            "confidence": 0.9,
+            "reason": "右侧的空心五角星图标，ArkUI 中常用 SymbolGlyph 或 Image 显示此类系统图标。"
+          }
+        ]
+      },
+      {
+        "id": "component-4",
+        "name": "底部导航栏",
+        "visual_evidence": "屏幕最底部有三个图标加文字的导航项：“游戏”（选中，蓝色）、“收藏”、“设置”。",
+        "component_candidates": [
+          {
+            "name": "TabBar",
+            "confidence": 0.95,
+            "reason": "标准的底部导航栏组件，用于在主要功能模块间切换。"
+          },
+          {
+            "name": "Tabs",
+            "confidence": 0.9,
+            "reason": "ArkUI 中 TabBar 通常作为 Tabs 组件的一部分或独立使用。"
+          }
+        ]
+      }
+    ],
+    "global_observations": [
+      "界面整体采用浅色模式。",
+      "当前选中的分类是“FC/NES”。",
+      "列表条目左侧显示的是色块占位图（蓝色背景加首字母），而非具体的游戏封面图片。",
+      "底部导航栏当前停留在“游戏”页面。"
+    ],
+    "uncertainties": [
+      "左侧的蓝色方块图标可能是自定义绘制的组件，也可能是带有背景色的 Text 组件，具体实现无法从截图完全确定。",
+      "列表项之间的间距和圆角样式可能通过自定义样式实现，而非标准 List 组件的默认样式。"
+    ]
+  }
+}

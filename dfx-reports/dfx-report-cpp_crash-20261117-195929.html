@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CppCrash 问题综合分析报告 — RetroHM 开始游戏闪退</title>
+<style>
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { font-family: -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+       color: #1f2328; background: #f6f8fa; margin: 0; padding: 24px; line-height: 1.65; }
+.layout { max-width: 1232px; margin: 0 auto; display: flex; gap: 32px; align-items: flex-start; }
+.page { flex: 1 1 auto; min-width: 0; max-width: 960px; background: #fff; border: 1px solid #d0d7de;
+        border-radius: 10px; padding: 32px 40px; box-shadow: 0 1px 3px rgba(31,35,40,.08); }
+h1 { font-size: 22px; border-bottom: 1px solid #d8dee4; padding-bottom: 10px; margin-top: 0; }
+h2 { font-size: 18px; border-bottom: 1px solid #eaeef2; padding-bottom: 6px; margin-top: 28px; }
+h3 { font-size: 16px; margin-top: 22px; }
+h4, h5, h6 { font-size: 14px; margin-top: 18px; }
+h1, h2, h3, h4, h5, h6 { scroll-margin-top: 16px; }
+.meta { color: #57606a; font-size: 13px; margin-bottom: 20px; }
+.meta .badge { display: inline-block; background: #ddf4ff; color: #0969da; border: 1px solid #54aeff;
+               border-radius: 999px; padding: 1px 10px; margin-right: 10px; font-weight: 600; }
+.table-wrap { overflow-x: auto; margin: 12px 0; }
+table { border-collapse: collapse; width: 100%; margin: 0; font-size: 14px; }
+th, td { border: 1px solid #d8dee4; padding: 6px 12px; text-align: left; vertical-align: top; }
+th { background: #f6f8fa; }
+code { font-family: ui-monospace, SFMono-Regular, 'JetBrains Mono', Consolas, monospace;
+       background: #eff1f3; border-radius: 4px; padding: 1px 5px; font-size: 13px; }
+pre { background: #f6f8fa; border: 1px solid #d8dee4; border-radius: 8px; padding: 14px 16px;
+      overflow: auto; line-height: 1.5; max-height: 70vh; }
+pre code { background: none; padding: 0; font-size: 13px; white-space: pre; }
+.tok-kw { color: #cf222e; font-weight: 600; }
+.tok-str { color: #0a3069; }
+.tok-com { color: #6e7781; font-style: italic; }
+.tok-num { color: #0550ae; }
+.diff-ins { color: #116329; background: #dafbe1; display: block; }
+.diff-del { color: #82071e; background: #ffebe9; display: block; }
+.diff-hunk { color: #0550ae; background: #ddf4ff; display: block; }
+.diff-file { color: #57606a; background: #eff1f3; display: block; }
+.diff-txt { display: block; }
+hr { border: none; border-top: 1px solid #d8dee4; margin: 20px 0; }
+blockquote { border-left: 3px solid #54aeff; background: #f6f8fa; color: #57606a;
+             margin: 12px 0; padding: 8px 16px; border-radius: 0 6px 6px 0; }
+blockquote p { margin: 4px 0; }
+.footer { color: #6e7781; font-size: 12px; margin-top: 32px; border-top: 1px solid #eaeef2; padding-top: 12px; }
+.toc { flex: 0 0 240px; position: sticky; top: 24px; max-height: calc(100vh - 48px);
+       overflow-y: auto; font-size: 13px; line-height: 1.5; padding: 6px 0 6px 14px;
+       border-left: 2px solid #eaeef2; }
+.toc:empty { display: none; }
+.toc .toc-title { font-weight: 600; color: #1f2328; margin-bottom: 6px; font-size: 12px;
+                  letter-spacing: .5px; }
+.toc a { display: block; color: #57606a; text-decoration: none; padding: 3px 6px; border-radius: 6px; }
+.toc a:hover { color: #0969da; background: #f6f8fa; }
+.toc a.active { color: #0969da; background: #ddf4ff; font-weight: 600; }
+.toc a.toc-1 { font-weight: 600; }
+.toc a.toc-2 { padding-left: 16px; }
+@media (max-width: 1200px) { .toc { display: none; } }
+@media print {
+  body { background: #fff; padding: 0; }
+  .layout { display: block; max-width: none; }
+  .page { border: none; box-shadow: none; max-width: none; }
+  .toc { display: none; }
+  pre { max-height: none; }
+  .table-wrap { overflow: visible; }
+  th, td { overflow-wrap: anywhere; }
+}
+</style>
+</head>
+<body>
+<div class="layout">
+<div class="page">
+<h1>CppCrash 问题综合分析报告 — RetroHM 开始游戏闪退</h1>
+<div class="meta"><span class="badge">Native 崩溃（CppCrash）</span>生成时间：2026-11-17 19:59:29</div>
+<h1 id="s-1">CppCrash 问题综合分析报告</h1>
+<h2 id="s-2">故障基本信息</h2>
+<ul><li><strong>故障时间</strong>：2026-11-17 17:51:33.650</li><li><strong>故障进程</strong>：46930 / com.retrohm.app / 20020406</li><li><strong>故障类型</strong>：CPP_CRASH (NativeCrash)</li><li><strong>信号类型</strong>：signo=SIGSEGV, code=SEGV_MAPERR</li><li><strong>崩溃地址</strong>：0x0</li><li><strong>崩溃函数</strong>：libretrohost.so!EmuHost::EnvCallback(unsigned int, void*)+640</li><li><strong>崩溃模块</strong>：/data/storage/el1/bundle/libs/arm64/libretrohost.so（BuildID 19e59379df165f5f71130d6183984b3e2afda348）</li><li><strong>故障原因描述</strong>：Signal:SIGSEGV(SEGV_MAPERR)@000000000000000000 probably caused by NULL pointer dereference</li><li><strong>LastFatalMessage</strong>：无</li></ul>
+<h2 id="s-3">根因分析</h2>
+<ul><li><strong>诊断结果</strong>：空指针解引用——libretro 宿主 <code>EmuHost::EnvCallback</code> 处理 <code>RETRO_ENVIRONMENT_GET_INPUT_BITMASKS</code> 时违反 libretro API 契约：该命令核心按规范传 <code>data=NULL</code>、前端仅以返回值表示是否支持，旧版实现却向 <code>data</code> 回写，写入 NULL 地址崩溃。</li><li><strong>故障类别</strong>：空指针解引用（应用侧宿主违反 libretro environment 回调契约）</li><li><strong>可信度</strong>：HIGH</li></ul>
+<h2 id="s-4">三级根因定位（依据 CPP_CRASH 故障模式库）</h2>
+<blockquote><p>模板判定：本故障未命中 <code>memory_corruption_second_scene.md</code>（fault_addr 为 0x0，不以 0x006b/0x6b6b 开头；调用栈不含 <code>edata_heap_remove</code>/<code>emap_update_edata_state</code>；崩溃帧位于应用自有 so），使用模板 A。</p></blockquote>
+<blockquote><p>根因编码规则：<code>1.1.1.&lt;信号编号&gt;.&lt;si_code编号&gt;</code>，SIGSEGV=11，SEGV_MAPERR=1。</p></blockquote>
+<div class="table-wrap"><table><thead><tr><th>层级</th><th>根因</th><th>匹配依据</th></tr></thead><tbody><tr><td>一级根因</td><td>CPP_CRASH</td><td>name_=CPP_CRASH，REASON: Signal:SIGSEGV</td></tr><tr><td>二级根因</td><td>SIGSEGV (1.1.1.11.0)</td><td>signo=11</td></tr><tr><td>三级根因</td><td>SEGV_MAPERR (1.1.1.11.1)</td><td>code=SEGV_MAPERR，address=0x0</td></tr></tbody></table></div>
+<h2 id="s-5">证据链</h2>
+<p><strong>1. 信号与子码语义分析</strong></p>
+<ul><li>原始日志：</li></ul>
+<p><code>Reason:Signal:SIGSEGV(SEGV_MAPERR)@000000000000000000 probably caused by NULL pointer dereference</code> <code>Fault thread info: Tid:46930, Name:com.retrohm.app</code></p>
+<ul><li>解读：</li></ul>
+<p>SIGSEGV + SEGV_MAPERR 且 fault_addr=0x0 —— 访问未映射的零地址，是典型空指针解引用；非野指针/UAF/内存破坏形态。</p>
+<p><strong>2. 寄存器与故障地址分析</strong></p>
+<ul><li>原始日志：</li></ul>
+<p><code>x0:0000005b6bfae040 x1:0000000000000000 ... pc:0000005b6bf96164</code></p>
+<ul><li>解读：</li><li><strong>x0/this 指针</strong>：0x5b6bfae040 位于 <code>[anon:libretrohost.so.bss]</code>（EmuHost 单例实例），本体合法。</li><li>**x1（<code>EnvCallback(unsigned cmd, void* data)</code> 的 data 形参）**：0x0，与 fault_addr=0x0 一致，故障指令为经 NULL <code>data</code> 指针的写入。</li><li><strong>填充模式识别</strong>：无 jemalloc 释放填充、无字符串覆盖特征；非内存破坏。</li></ul>
+<p><strong>3. 调用栈关键帧</strong></p>
+<ul><li>原始日志：</li></ul>
+<pre><code>  #00 pc 0x16164  /data/storage/el1/bundle/libs/arm64/libretrohost.so (EmuHost::EnvCallback(unsigned int, void*)+640)
+  #01 pc 0x1178b4 /data/storage/el1/bundle/libs/arm64/libfceumm_libretro.so (retro_init+148)
+  #02 pc 0x159ec  /data/storage/el1/bundle/libs/arm64/libretrohost.so (EmuHost::LoadCore(...)+1660)
+  #03 pc 0x28d10  /data/storage/el1/bundle/libs/arm64/libretrohost.so (LoadCore napi 桥接, napi_bridge.cpp:96)
+  #04...          libace_napi.z.so / libark_jsruntime.so / libace_compatible.z.so（router pushUrl → 页面 build → NAPI 调用链）</code></pre>
+<ul><li>解读：</li><li><strong>崩溃帧</strong>：#00 libretrohost.so（应用宿主库）</li><li><strong>首个非运行时调用方</strong>：#01 libfceumm_libretro.so <code>retro_init</code>（应用内置模拟器核心）</li><li><strong>首个应用侧帧</strong>：#00</li><li><strong>调用链语义</strong>：点击「开始游戏」→ <code>pushUrl pages/Game</code> → 页面构建期 NAPI <code>loadCore(&quot;fceumm&quot;)</code> → <code>EmuHost::LoadCore</code> dlopen 核心并注册回调 → <code>coreInit_()</code>（retro_init）→ 核心 <code>environ_cb(GET_INPUT_BITMASKS, NULL)</code> → 宿主写 NULL 崩溃。</li></ul>
+<p><strong>4. 源码行号与 BuildID（符号可用）</strong></p>
+<ul><li>源码行号（faultlog 自带符号 + 当前源码比对）：</li><li><code>entry/src/main/cpp/cores/fceumm/src/drivers/libretro/libretro.c:1986</code>：<code>if (environ_cb(RETRO_ENVIRONMENT_GET_INPUT_BITMASKS, NULL))</code> —— 与 #01 <code>retro_init+148</code> 对应，<code>data</code> 按规范传 NULL。</li><li><code>entry/src/main/cpp/host/libretro_host.cpp:162</code>：<code>coreInit_()</code> —— 与 #02 <code>LoadCore+1660</code> 对应。</li><li><code>entry/src/main/cpp/host/napi_bridge.cpp:96</code>：NAPI <code>LoadCore</code> 入口。</li><li>关键帧 BuildID：</li><li>libretrohost.so: 19e59379df165f5f71130d6183984b3e2afda348（设备安装版）</li><li>libfceumm_libretro.so: 4a9a47a0b0f1865bb3a39528e26a465743978179</li><li>说明：设备安装版 so 受 SELinux 限制无法拉取，崩溃帧精确指令未反解；本地当前构建（bd99dd29...）为崩溃后修复重编版（源码 17:55:25 修改、17:55:45 编译，崩溃发生于 17:51:33），行号定位基于 faultlog 符号与核心源码完成，不影响根因判定。</li></ul>
+<p><strong>5. HiLog 辅助证据</strong></p>
+<ul><li><code>17:51:33.642  AceRouter: call pushUrl with mode: 0, url: pages/Game</code></li><li><code>17:51:33.645  RetroHM.Host: host init at /data/storage/el2/base/haps/entry/files</code>（Init 成功）</li><li><code>17:51:33.650  DfxSignalHandler: signo(11)</code>（Init 后 5ms 崩溃，正处于 LoadCore→retro_init）</li></ul>
+<h2 id="s-6">根本原因</h2>
+<ul><li><strong>直接原因</strong>：设备安装的旧版 <code>EmuHost::EnvCallback</code> 在 <code>RETRO_ENVIRONMENT_GET_INPUT_BITMASKS</code> 分支向 <code>data</code> 回写；libretro 规范约定该命令 <code>data</code> 由核心传 NULL、前端仅以返回值声明支持（RetroArch 参考实现即直接 <code>return true</code>），fceumm <code>retro_init</code>（libretro.c:1986）按规范传 NULL，宿主对 NULL 解引用触发 SIGSEGV。</li><li><strong>深层原因</strong>：宿主 environment 回调未区分 libretro 两类命令契约——&quot;仅返回值型&quot;（GET_INPUT_BITMASKS、GET_OVERSCAN 等）与&quot;回写 data 型&quot;（GET_CAN_DUPE、GET_SYSTEM_DIRECTORY 等），且回写型分支缺少 <code>data</code> 判空防御。gambatte 核心（libretro.cpp:1747）在 <code>retro_init</code> 中存在相同的 <code>GET_INPUT_BITMASKS, NULL</code> 调用，同类崩溃风险覆盖全部内置核心，任何核心加载入口均会触发。</li><li><strong>触发路径</strong>：点击「开始游戏」→ pushUrl pages/Game → NAPI <code>loadCore(&quot;fceumm&quot;)</code> → <code>EmuHost::LoadCore</code> → <code>retro_init</code> → <code>environ_cb(GET_INPUT_BITMASKS, NULL)</code> → 空指针写入 → SIGSEGV。</li></ul>
+<h2 id="s-7">根因模块</h2>
+<ul><li><strong>责任领域</strong>：应用</li><li><strong>责任模块</strong>：entry/src/main/cpp/host/libretro_host.cpp — <code>EmuHost::EnvCallback</code></li><li><strong>定界依据</strong>：</li></ul>
+<ol><li>基于故障根本原因定界：根因为应用宿主违反 libretro API 契约（向 NULL <code>data</code> 写入）；核心 fceumm/gambatte 传 NULL 完全符合 libretro 规范，核心侧无缺陷。</li><li>so 路径归属：/data/storage/el1/bundle/... 为应用自有产物。</li><li>非死锁。</li></ol>
+<h2 id="s-8">修复建议（源码可达，源码级修复建议）</h2>
+<ol><li><strong>已应用的源码修复（当前工作区，崩溃后修改）</strong>：<code>entry/src/main/cpp/host/libretro_host.cpp:526-529</code> 的 <code>RETRO_ENVIRONMENT_GET_INPUT_BITMASKS</code> 分支改为仅 <code>return true</code> 不回写 <code>data</code>，并附契约说明注释；同函数内全部回写型命令（<code>GET_CAN_DUPE</code>/<code>SET_PIXEL_FORMAT</code>/<code>GET_SYSTEM_DIRECTORY</code>/<code>GET_SAVE_DIRECTORY</code>/<code>GET_CORE_OPTIONS_VERSION</code>/<code>GET_LANGUAGE</code>）均已补齐 <code>data == nullptr</code> 判空。该行为与 RetroArch 参考实现（frontend 仅以返回值声明位掩码支持）一致，保持现状即可。</li><li><strong>部署验证</strong>：设备当前仍安装旧版（BuildID 19e59379...），需重新构建、签名安装当前修复版，回归「开始游戏」入口；fceumm 与 gambatte 两核心的 <code>retro_init</code> 均含 <code>GET_INPUT_BITMASKS, NULL</code> 调用，均需覆盖复测。</li><li><strong>防御性改进</strong>：后续新增 environment 命令处理时，先查阅 <code>libretro.h</code> 注释确认命令是否回写 <code>data</code>、核心是否可能传 NULL，再决定写入；仅返回值型命令禁止触碰 <code>data</code>。</li></ol>
+<div class="footer">本报告由 DevEco Code DFX 故障分析生成 · 代码块含语法高亮，修复建议含源码差异对比</div>
+</div>
+<nav class="toc" id="dfx-toc"><div class="toc-title">目录</div>
+<a href="#s-1" class="toc-1">CppCrash 问题综合分析报告</a>
+<a href="#s-2" class="toc-2">故障基本信息</a>
+<a href="#s-3" class="toc-2">根因分析</a>
+<a href="#s-4" class="toc-2">三级根因定位（依据 CPP_CRASH 故障模式库）</a>
+<a href="#s-5" class="toc-2">证据链</a>
+<a href="#s-6" class="toc-2">根本原因</a>
+<a href="#s-7" class="toc-2">根因模块</a>
+<a href="#s-8" class="toc-2">修复建议（源码可达，源码级修复建议）</a></nav>
+</div>
+<script>
+(function () {
+  var nav = document.getElementById("dfx-toc");
+  var links = nav ? Array.prototype.slice.call(nav.querySelectorAll("a[href^='#']")) : [];
+  if (!links.length) return;
+  var targets = [];
+  links.forEach(function (a) {
+    var el = document.getElementById(a.getAttribute("href").slice(1));
+    if (el) targets.push(el);
+  });
+  function update() {
+    var pos = window.scrollY + 96;
+    var idx = 0;
+    for (var i = 0; i < targets.length; i++) {
+      if (targets[i].offsetTop <= pos) idx = i;
+    }
+    links.forEach(function (a, i) { a.classList.toggle("active", i === idx); });
+  }
+  window.addEventListener("scroll", update, { passive: true });
+  update();
+})();
+</script>
+</body>
+</html>

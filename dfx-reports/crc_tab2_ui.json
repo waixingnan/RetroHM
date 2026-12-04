@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 2,
+  "status": "ok",
+  "producer": {
+    "tool": "recognize_ui_components",
+    "model": "Qwen3_5_397B_A17B_w8a8_single",
+    "invocationId": "00b5d3e0-063e-4647-b676-4b10e589ced0",
+    "createdAt": "2026-11-19T09:17:37.505Z"
+  },
+  "inputs": {
+    "image": {
+      "path": "dfx-reports/crc_tab2.jpeg",
+      "sha256": "6100926c71ddf88e5e759756001a59e4230dcb11ba6c96593125133ec936f603"
+    },
+    "requirements": {
+      "text": "这是游戏列表页 FC/NES 分类。请仔细看两个游戏条目左侧：是图片（游戏封面海报，如彩虹岛/Rainbow Islands 的卡通封面）还是纯色块加字母的占位图？如果是图片请描述图片内容。",
+      "sha256": "e8167b2cf3cda640106ff99036db82a28fd467d777608207330bfbd03b232f20"
+    }
+  },
+  "analysis": {
+    "canvas": {
+      "width": 1260,
+      "height": 2844
+    },
+    "visible_components": [
+      {
+        "id": "component-1",
+        "name": "游戏列表项",
+        "visual_evidence": "截图中包含两个垂直排列的条目，分别显示文件名（如 '7100247.nes'）和文件大小。左侧是纯色块加字母的占位图（蓝色背景白色字母 '7' 和 'R'），而非游戏封面海报。",
+        "component_candidates": [
+          {
+            "name": "ListItem",
+            "confidence": 0.95,
+            "reason": "这是列表中的标准行项目，包含图标、主标题、副标题和右侧操作区，符合 ListItem 的结构。"
+          },
+          {
+            "name": "Row",
+            "confidence": 0.8,
+            "reason": "列表项内部布局为水平排列，可以使用 Row 容器实现。"
+          }
+        ]
+      },
+      {
+        "id": "component-2",
+        "name": "游戏封面占位图",
+        "visual_evidence": "列表项左侧的蓝色圆角矩形，内部显示白色首字母（'7' 或 'R'）。",
+        "component_candidates": [
+          {
+            "name": "Image",
+            "confidence": 0.9,
+            "reason": "用于显示图标或图片，此处作为封面图的占位符。"
+          },
+          {
+            "name": "Text",
+            "confidence": 0.8,
+            "reason": "显示占位图中的字母内容。"
+          }
+        ]
+      },
+      {
+        "id": "component-3",
+        "name": "分类标签",
+        "visual_evidence": "列表项右侧显示的蓝色胶囊状 'NES' 标签。",
+        "component_candidates": [
+          {
+            "name": "Badge",
+            "confidence": 0.9,
+            "reason": "用于显示状态或分类的小标签，样式符合 Badge 组件。"
+          }
+        ]
+      },
+      {
+        "id": "component-4",
+        "name": "收藏按钮",
+        "visual_evidence": "列表项最右侧的空心五角星图标。",
+        "component_candidates": [
+          {
+            "name": "Image",
+            "confidence": 0.9,
+            "reason": "显示星形图标，通常作为按钮的背景或内容。"
+          },
+          {
+            "name": "Button",
+            "confidence": 0.8,
+            "reason": "该图标具有交互性，用于收藏操作。"
+          }
+        ]
+      },
+      {
+        "id": "component-5",
+        "name": "顶部导航栏",
+        "visual_evidence": "屏幕顶部的 '游戏' 标题和右侧的 '+' 按钮。",
+        "component_candidates": [
+          {
+            "name": "NavBar",
+            "confidence": 0.95,
+            "reason": "标准的顶部导航栏结构，包含标题和操作按钮。"
+          }
+        ]
+      },
+      {
+        "id": "component-6",
+        "name": "分段控制器",
+        "visual_evidence": "标题下方的 'GB/GBC', 'FC/NES', 'SFC/SNES', 'MD' 选项卡，其中 'FC/NES' 被选中并带有下划线。",
+        "component_candidates": [
+          {
+            "name": "Tabs",
+            "confidence": 0.95,
+            "reason": "用于在不同分类之间切换，选中态有明显的视觉指示。"
+          }
+        ]
+      },
+      {
+        "id": "component-7",
+        "name": "底部导航栏",
+        "visual_evidence": "屏幕底部的三个图标及文字：'游戏', '收藏', '设置'。",
+        "component_candidates": [
+          {
+            "name": "TabBar",
+            "confidence": 0.95,
+            "reason": "标准的底部导航栏，用于应用的主要功能切换。"
+          }
+        ]
+      }
+    ],
+    "global_observations": [
+      "这是一个游戏列表页面，当前选中的是 'FC/NES' 分类。",
+      "列表项左侧使用的是纯色块加首字母的占位图，而不是实际的游戏封面海报。"
+    ],
+    "uncertainties": []
+  }
+}

@@ -1,0 +1,56 @@
+{
+  app: {
+    signingConfigs: [
+      {
+        "name": "default",
+        "type": "HarmonyOS",
+        "material": {
+          "storeFile": "E:/harmonyProject/RetroHM/证书文件/证书请求文件/RetroHM.p12",
+          "storePassword": "00000019CAD92E744201CFF947620DFF9C1CC49151E79A1F9E68EA1C872E2AAA7883C0CA9C94FCE643",
+          "keyAlias": "RetroHM",
+          "keyPassword": "0000001996885A7447CDB566B7F90BDA3BE12DAA3DA525B069F6A18BA2C634F04495F1A34454665D7C",
+          "signAlg": "SHA256withECDSA",
+          "profile": "E:/harmonyProject/RetroHM/证书文件/Profile/RetroHMRelease.p7b",
+          "certpath": "E:/harmonyProject/RetroHM/证书文件/RetroHM.cer"
+        }
+      }
+    ],
+    products: [
+      {
+        name: 'default',
+        signingConfig: 'default',
+        targetSdkVersion: '26.0.0',
+        compatibleSdkVersion: '26.0.0',
+        runtimeOS: 'HarmonyOS',
+        buildOption: {
+          strictMode: {
+            caseSensitiveCheck: true,
+            useNormalizedOHMUrl: true,
+          },
+        },
+      },
+    ],
+    buildModeSet: [
+      {
+        name: 'debug',
+      },
+      {
+        name: 'release',
+      },
+    ],
+  },
+  modules: [
+    {
+      name: 'entry',
+      srcPath: './entry',
+      targets: [
+        {
+          name: 'default',
+          applyToProducts: [
+            'default',
+          ],
+        },
+      ],
+    },
+  ],
+}

@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 2,
+  "status": "ok",
+  "producer": {
+    "tool": "recognize_ui_components",
+    "model": "Qwen3_5_397B_A17B_w8a8_single",
+    "invocationId": "eff2711f-4646-4066-b74b-59c1aa45875f",
+    "createdAt": "2026-11-19T09:33:09.279Z"
+  },
+  "inputs": {
+    "image": {
+      "path": "dfx-reports/detail_cover_zoom.jpeg",
+      "sha256": "fd8875bbdddd731a5fed86a824d4e320ddc766475dd07fa96345822cf5212f46"
+    },
+    "requirements": {
+      "text": "这张图是游戏详情页游戏信息卡片左侧区域的 3 倍放大图。卡片里应有一个 64x88 的圆角封面图。请精确描述：1) 是否存在一个圆角矩形图块？2) 图块内是什么内容——游戏封面画（描述颜色、角色、文字、图案）、纯白色、还是其他颜色色块？",
+      "sha256": "637c0b353be1540e6692e817a5fd7c409e19bc742ea00f458490c8fa3b08c495"
+    }
+  },
+  "analysis": {
+    "canvas": {
+      "width": 300,
+      "height": 300
+    },
+    "visible_components": [
+      {
+        "id": "component-1",
+        "name": "圆角矩形图块",
+        "visual_evidence": "图像右下角显示了一个白色的圆角矩形区域，其左上角边缘清晰可见，与浅灰色背景形成对比。",
+        "component_candidates": [
+          {
+            "name": "Image",
+            "confidence": 0.9,
+            "reason": "该区域呈现为具有圆角的矩形容器，符合游戏封面图（Image 组件）的视觉特征，且 requirements 中明确提及了封面图的存在。"
+          }
+        ]
+      }
+    ],
+    "global_observations": [
+      "图像为局部放大截图，主要展示了白色圆角矩形的左上角部分。",
+      "背景为浅灰色，右上角有模糊的深色边缘，可能是其他 UI 元素。"
+    ],
+    "uncertainties": [
+      "由于图像被裁剪，无法看到图块内部的具体内容（如游戏封面画、颜色或文字），因此无法确认其具体视觉内容。",
+      "无法确定该组件的确切尺寸是否为 64x88。"
+    ]
+  }
+}

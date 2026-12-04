@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 2,
+  "status": "ok",
+  "producer": {
+    "tool": "recognize_ui_components",
+    "model": "Qwen3_5_397B_A17B_w8a8_single",
+    "invocationId": "5768a0c3-0b07-4991-93f2-c34bb52f01c1",
+    "createdAt": "2026-11-19T09:41:44.793Z"
+  },
+  "inputs": {
+    "image": {
+      "path": "dfx-reports/state6.jpeg",
+      "sha256": "9cdb8e512514fc1d2448167a315f33057d9651f8da0130135b28af30276df28d"
+    },
+    "requirements": {
+      "text": "判断当前页面：是游戏列表主页（含 FC/NES、GB/GBC 等页签和游戏条目列表）、游戏详情页、还是横屏游戏模拟画面？如果可见，请描述 FC/NES 列表中每个条目左侧的缩略图内容（第一行 7100247.nes 和第二行 rainbowisland.nes）。",
+      "sha256": "fc7ec266253eb6b9d0bd88118a435594756c96e78b9600b23a8644238831d774"
+    }
+  },
+  "analysis": {
+    "canvas": {
+      "width": 1260,
+      "height": 2844
+    },
+    "visible_components": [
+      {
+        "id": "component-1",
+        "name": "用户信息栏",
+        "visual_evidence": "顶部显示头像、昵称'zqh猪猪侠'、VIP标识及'您还不是SVIP'文本",
+        "component_candidates": [
+          {
+            "name": "Row",
+            "confidence": 0.9,
+            "reason": "用于水平排列头像、文本和图标等元素"
+          },
+          {
+            "name": "Image",
+            "confidence": 0.9,
+            "reason": "用于显示用户头像"
+          }
+        ]
+      },
+      {
+        "id": "component-2",
+        "name": "SVIP 会员卡片",
+        "visual_evidence": "蓝色背景区域，包含'SVIP3'、'已失去特权'、'大促特惠 立即续费'按钮及各项特权图标",
+        "component_candidates": [
+          {
+            "name": "Stack",
+            "confidence": 0.8,
+            "reason": "用于背景图与文字内容的层叠布局"
+          },
+          {
+            "name": "Button",
+            "confidence": 0.9,
+            "reason": "用于'立即续费'等交互操作"
+          }
+        ]
+      },
+      {
+        "id": "component-3",
+        "name": "功能入口网格",
+        "visual_evidence": "包含'我的收藏'、'我的分享'、'回收站'等带图标的文本入口",
+        "component_candidates": [
+          {
+            "name": "Grid",
+            "confidence": 0.9,
+            "reason": "用于展示多列的功能入口列表"
+          },
+          {
+            "name": "ListItem",
+            "confidence": 0.8,
+            "reason": "作为网格中的单个功能项容器"
+          }
+        ]
+      },
+      {
+        "id": "component-4",
+        "name": "存储空间进度条",
+        "visual_evidence": "显示'1.4 TB / 2.0 TB'及黄色进度条",
+        "component_candidates": [
+          {
+            "name": "Progress",
+            "confidence": 0.95,
+            "reason": "直观展示存储使用比例的线性进度条"
+          }
+        ]
+      },
+      {
+        "id": "component-5",
+        "name": "底部导航栏",
+        "visual_evidence": "底部包含'首页'、'文件'、'库库AI'、'共享'、'我的'五个Tab",
+        "component_candidates": [
+          {
+            "name": "Tabs",
+            "confidence": 0.95,
+            "reason": "用于实现底部多页面切换导航"
+          },
+          {
+            "name": "TabContent",
+            "confidence": 0.9,
+            "reason": "定义每个导航项的内容和样式"
+          }
+        ]
+      },
+      {
+        "id": "component-6",
+        "name": "设置列表",
+        "visual_evidence": "底部'设置与服务'标题下的'设置'和'个性设置'条目",
+        "component_candidates": [
+          {
+            "name": "List",
+            "confidence": 0.9,
+            "reason": "用于垂直排列设置选项"
+          },
+          {
+            "name": "ListItem",
+            "confidence": 0.9,
+            "reason": "作为列表中的单个设置项"
+          }
+        ]
+      }
+    ],
+    "global_observations": [
+      "页面整体为典型的个人中心（User Center）布局，包含头部用户信息、会员推广卡片、常用功能入口、资源状态展示及底部导航。",
+      "界面使用了大量的卡片式设计（Card）来区分不同的功能模块。"
+    ],
+    "uncertainties": [
+      "无法确定具体的 ArkUI 组件库版本（如是否使用了自定义组件库），推荐基于标准 ArkUI 组件。",
+      "部分图标（如'度小满借钱'）的具体实现可能是 Image 或自定义 Icon 组件。"
+    ]
+  }
+}

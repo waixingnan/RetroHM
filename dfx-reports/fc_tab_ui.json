@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 2,
+  "status": "ok",
+  "producer": {
+    "tool": "recognize_ui_components",
+    "model": "Qwen3_5_397B_A17B_w8a8_single",
+    "invocationId": "3e028f70-d0d0-4c48-8f67-ef0ba348cbef",
+    "createdAt": "2026-11-19T08:37:42.278Z"
+  },
+  "inputs": {
+    "image": {
+      "path": "dfx-reports/fc_tab.jpeg",
+      "sha256": "a4817a82de38c8cde14962bc3f8a7caf1d6293c1cf7e2d6326c17bc08effe3b3"
+    },
+    "requirements": {
+      "text": "描述当前界面：顶部标题、页签/分类列表及选中态、游戏条目（是否有封面图/色块/文字）、底部导航。特别注意游戏条目左侧是否显示图片。",
+      "sha256": "c37c4d15394e1c77d7b23b175c4eaabf54c9a785508c31dcda062de73e76f565"
+    }
+  },
+  "analysis": {
+    "canvas": {
+      "width": 1260,
+      "height": 2844
+    },
+    "visible_components": [
+      {
+        "id": "component-1",
+        "name": "顶部标题栏",
+        "visual_evidence": "屏幕左上角显示大号加粗文本“游戏”，右上角有一个圆形的“+”号按钮。",
+        "component_candidates": [
+          {
+            "name": "TitleBar",
+            "confidence": 0.9,
+            "reason": "标准的页面顶部导航区域，包含标题和操作按钮。"
+          }
+        ]
+      },
+      {
+        "id": "component-2",
+        "name": "分类页签",
+        "visual_evidence": "标题下方有一排文本标签（GB/GBC, FC/NES, SFC/SNES, MD），其中“FC/NES”为蓝色高亮且下方有蓝色下划线，表示选中状态。",
+        "component_candidates": [
+          {
+            "name": "Tabs",
+            "confidence": 0.95,
+            "reason": "典型的水平滚动标签栏，用于切换不同分类的内容视图。"
+          }
+        ]
+      },
+      {
+        "id": "component-3",
+        "name": "游戏列表项",
+        "visual_evidence": "页面主体包含两个白色圆角矩形卡片。每个卡片左侧有一个蓝色圆角正方形（内含字母或数字），中间是文件名和文件大小，右侧有“NES”标签和空心五角星图标。",
+        "component_candidates": [
+          {
+            "name": "ListItem",
+            "confidence": 0.9,
+            "reason": "列表中的单行条目，包含图标、主副文本和尾部操作区。"
+          },
+          {
+            "name": "Row",
+            "confidence": 0.8,
+            "reason": "列表项内部布局通常由水平排列的 Row 容器实现。"
+          }
+        ]
+      },
+      {
+        "id": "component-4",
+        "name": "底部导航栏",
+        "visual_evidence": "屏幕最底部有三个图标加文字的选项卡，分别是“游戏”（选中态，蓝色）、“收藏”和“设置”。",
+        "component_candidates": [
+          {
+            "name": "TabBar",
+            "confidence": 0.95,
+            "reason": "应用底部的标准导航组件，用于在主要功能模块间切换。"
+          }
+        ]
+      }
+    ],
+    "global_observations": [
+      "界面采用典型的移动端列表布局，顶部为分类筛选，中间为内容列表，底部为全局导航。",
+      "列表项左侧使用色块加首字母/数字作为占位图，而非实际的游戏封面图片。"
+    ],
+    "uncertainties": []
+  }
+}

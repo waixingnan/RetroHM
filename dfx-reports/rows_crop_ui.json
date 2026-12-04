@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 2,
+  "status": "ok",
+  "producer": {
+    "tool": "recognize_ui_components",
+    "model": "Qwen3_5_397B_A17B_w8a8_single",
+    "invocationId": "395b6055-b27a-43d5-a368-ee0cd0b8d6b2",
+    "createdAt": "2026-11-19T09:28:14.055Z"
+  },
+  "inputs": {
+    "image": {
+      "path": "dfx-reports/rows_crop.jpeg",
+      "sha256": "fd24d6323e56359288501f960952ca6a5dac7ddf19834212f1756d6ad1ae3de6"
+    },
+    "requirements": {
+      "text": "裁剪图中有两个游戏列表条目。请从上到下分别描述：第一行条目（7100247.nes）左侧圆角方块的内容——是图片（描述画面内容，比如是否有卡通角色、文字、图案）还是纯色块？第二行条目（rainbowisland.nes）左侧是什么？请具体说出两行左侧方块的区别。",
+      "sha256": "eec1952f7c4f0f1e9c1165e485dffabfeb56917acb0f6c27eb31e2a9b2624518"
+    }
+  },
+  "analysis": {
+    "canvas": {
+      "width": 1260,
+      "height": 500
+    },
+    "visible_components": [
+      {
+        "id": "component-1",
+        "name": "列表项 1 (7100247.nes)",
+        "visual_evidence": "包含文件名、文件大小、NES 标签和收藏图标的白色圆角矩形区域。",
+        "component_candidates": [
+          {
+            "name": "ListItem",
+            "confidence": 0.95,
+            "reason": "这是典型的列表项布局，包含主标题、副标题和右侧操作区，符合 ListItem 组件的特征。"
+          }
+        ]
+      },
+      {
+        "id": "component-2",
+        "name": "列表项 1 左侧图标",
+        "visual_evidence": "第一行条目左侧是一个空白的白色圆角方块，没有显示任何图片或文字。",
+        "component_candidates": [
+          {
+            "name": "Image",
+            "confidence": 0.8,
+            "reason": "通常用于显示缩略图，此处可能因加载失败或无资源而显示为空白占位。"
+          },
+          {
+            "name": "Blank",
+            "confidence": 0.9,
+            "reason": "视觉上表现为空白区域，可能是布局中的占位符。"
+          }
+        ]
+      },
+      {
+        "id": "component-3",
+        "name": "列表项 2 (rainbowisland.nes)",
+        "visual_evidence": "包含文件名、文件大小、NES 标签和收藏图标的白色圆角矩形区域。",
+        "component_candidates": [
+          {
+            "name": "ListItem",
+            "confidence": 0.95,
+            "reason": "与第一行结构相同，是列表中的另一个条目。"
+          }
+        ]
+      },
+      {
+        "id": "component-4",
+        "name": "列表项 2 左侧图标",
+        "visual_evidence": "第二行条目左侧是一个蓝色的圆角矩形，中间有一个白色的字母 'R'。",
+        "component_candidates": [
+          {
+            "name": "Image",
+            "confidence": 0.9,
+            "reason": "显示为具体的图形内容（蓝色背景加字母），通常由 Image 组件渲染。"
+          },
+          {
+            "name": "Badge",
+            "confidence": 0.7,
+            "reason": "具有标签样式的视觉特征，可能用于表示首字母或分类。"
+          }
+        ]
+      },
+      {
+        "id": "component-5",
+        "name": "顶部标签栏",
+        "visual_evidence": "顶部可见 'GB/GBC', 'FC/NES', 'SFC/SNES' 等文本，其中 'FC/NES' 下方有蓝色下划线。",
+        "component_candidates": [
+          {
+            "name": "Tabs",
+            "confidence": 0.9,
+            "reason": "典型的标签页导航样式，用于切换不同分类的内容。"
+          }
+        ]
+      },
+      {
+        "id": "component-6",
+        "name": "NES 标签",
+        "visual_evidence": "每行右侧都有一个蓝色的圆角小矩形，内部写有 'NES' 白色文字。",
+        "component_candidates": [
+          {
+            "name": "Badge",
+            "confidence": 0.95,
+            "reason": "用于标记文件类型或状态的小型标签，符合 Badge 组件定义。"
+          }
+        ]
+      },
+      {
+        "id": "component-7",
+        "name": "收藏图标",
+        "visual_evidence": "每行最右侧都有一个空心的五角星轮廓图标。",
+        "component_candidates": [
+          {
+            "name": "Icon",
+            "confidence": 0.95,
+            "reason": "标准的图标元素，通常用于表示收藏、喜欢等操作。"
+          }
+        ]
+      }
+    ],
+    "global_observations": [
+      "界面是一个文件列表视图，展示了 NES 格式的游戏文件。",
+      "列表项采用卡片式设计，具有圆角和阴影（或边框）效果。",
+      "两行条目的主要区别在于左侧的缩略图区域：第一行为空白，第二行显示了一个带有字母 'R' 的蓝色图标。"
+    ],
+    "uncertainties": []
+  }
+}
