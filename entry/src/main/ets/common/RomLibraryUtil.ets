@@ -28,7 +28,7 @@ const ROM_EXTENSIONS: string[] = [
   'nes', 'fds', 'unf', 'unif', 'qd',
   'smc', 'sfc', 'swc', 'fig',
   'md', 'gen', 'smd', 'bin', 'cue', 'iso',
-  'zip', '7z',
+  'zip',
 ];
 
 /** 支持格式说明（用于不支持文件的弹窗提示；zip 压缩包会自动解压提取） */
@@ -59,7 +59,6 @@ export function coreForExtension(ext: string): string {
     case 'fig':
       return 'snes9x';
     case 'zip':
-    case '7z':
       // 压缩包：需先解压再按内部 ROM 扩展名归类
       return '';
     default:

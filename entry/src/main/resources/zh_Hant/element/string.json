@@ -182,7 +182,7 @@
                    },
                    {
                        "name":  "common_formats_hint",
-                       "value":  "GB/GBC：gb gbc dmg sgb\nFC/NES：nes fds unf unif qd\nSFC/SNES：smc sfc swc fig\nMD：md gen smd bin cue iso\nPSP：iso cso pbp chd\nzip 壓縮包將自動解壓提取"
+                       "value":  "GB/GBC：gb gbc dmg sgb\nFC/NES：nes fds unf unif qd\nSFC/SNES：smc sfc swc fig\nMD：md gen smd bin cue iso\nzip 壓縮檔將自動解壓提取"
                    },
                    {
                        "name":  "detail_auto_save",
@@ -1014,7 +1014,7 @@
                    },
                    {
                        "name":  "mine_settings_desc",
-                       "value":  "震動回饋、主題、封面下載、幀率與濾鏡"
+                           "value":  "震動回饋與影格率顯示"
                    },
                    {
                        "name":  "mine_supported_formats",

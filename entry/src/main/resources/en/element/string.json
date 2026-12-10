@@ -182,7 +182,7 @@
                    },
                    {
                        "name":  "common_formats_hint",
-                       "value":  "GB/GBC: gb gbc dmg sgb\nFC/NES: nes fds unf unif qd\nSFC/SNES: smc sfc swc fig\nMD: md gen smd bin cue iso\nPSP: iso cso pbp chd\nzip archives are extracted automatically"
+                       "value":  "GB/GBC: gb gbc dmg sgb\nFC/NES: nes fds unf unif qd\nSFC/SNES: smc sfc swc fig\nMD: md gen smd bin cue iso\nzip archives are extracted automatically"
                    },
                    {
                        "name":  "detail_auto_save",
@@ -1014,7 +1014,7 @@
                    },
                    {
                        "name":  "mine_settings_desc",
-                       "value":  "Haptics, theme, cover downloads, frame rate, and filters"
+                           "value":  "Vibration feedback and FPS display"
                    },
                    {
                        "name":  "mine_supported_formats",

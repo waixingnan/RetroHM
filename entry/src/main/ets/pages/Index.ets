@@ -96,6 +96,8 @@ struct Index {
   private navPathStack: NavPathStack = new NavPathStack();
   // 内容区 HdsTabs 控制器（底部悬浮页签栏切换）
   private tabsController: HdsTabsController = new HdsTabsController();
+  /** 列表刷新合并定时器（-1 表示空闲） */
+  private romRefreshTimerId: number = -1;
   // 底部悬浮页签栏样式（SymbolGlyph 图标 + 文字，选中高亮）
   private tabsBar: BottomTabBarStyle[] = [
     new BottomTabBarStyle({
@@ -211,6 +213,19 @@ struct Index {
   /** 扫描 roms 目录重建列表 */
   private refreshRomList(): void {
     this.romList = scanRomEntries(this.romsDir());
+  }
+
+  /** 合并短时间内的多次刷新请求：
+   *  详情页 POP 时 Navigation 的 didShow 与页面 onPageShow 会接连触发，
+   *  合并为一次目录扫描，避免重复同步 IO。 */
+  private requestRomRefresh(): void {
+    if (this.romRefreshTimerId >= 0) {
+      return;
+    }
+    this.romRefreshTimerId = setTimeout((): void => {
+      this.romRefreshTimerId = -1;
+      this.refreshRomList();
+    }, 120);
   }
 
   /** 收藏/取消收藏（立即持久化并提示） */
@@ -397,7 +412,12 @@ struct Index {
         }
         // 从 URI 提取原始文件名（中文文件名需反解码）
         const rawName = uri.split('/').pop() ?? 'rom.bin';
-        const fileName = decodeURIComponent(rawName);
+        let fileName = rawName;
+        try {
+          fileName = decodeURIComponent(rawName);
+        } catch (error) {
+          // 文件名含非标准转义（如单独的 %）时保留原串，不中断整批导入
+        }
         this.importProgressName = fileName;
         const ext = extensionOf(fileName);
         if (ext === 'zip') {
@@ -410,20 +430,11 @@ struct Index {
               if (extracted > 0) {
                 imported += extracted;
                 quota -= extracted;
-              } else if (extracted === 0) {
-                // 解压成功但内无受支持的单文件 ROM：视为街机 ROM 整包导入
-                // （FBNeo 需要原始 zip 结构做 CRC 校验，街机包不能解包）
-                const overwrite = fs.accessSync(`${this.romsDir()}/${fileName}`);
-                if (await this.copyRomIntoSandbox(uri, fileName)) {
-                  imported++;
-                  if (!overwrite) {
-                    quota--;
-                  }
-                } else {
-                  zipFailed.push(fileName); // 整包拷贝失败
-                }
+              } else {
+                // 解压成功但压缩包内没有受支持的 ROM：提示不支持，不整包导入
+                // （原街机 romset 整包导入逻辑已随 FBNeo 核心一并移除）
+                zipFailed.push(fileName);
               }
-              // extracted < 0：用户在 romset 完整性弹窗选择取消，跳过该包
             } catch (error) {
               const err = error as BusinessError;
               console.error(`[RetroHM] extract zip ${fileName} failed: ${err.code} ${err.message}`);
@@ -702,7 +713,7 @@ struct Index {
       didShow: (from: NavDestinationContext | NavBar, to: NavDestinationContext | NavBar,
         operation: NavigationOperation, isAnimated: boolean) => {
         if (operation === NavigationOperation.POP) {
-          this.refreshRomList();
+          this.requestRomRefresh();
           this.favoriteNames = loadFavoriteNames(getContext(this).filesDir);
           // 子页（如主题设置）可能已切换深浅色模式，返回时按当前页签刷新状态栏样式
           this.applyTabBarStyle();
@@ -729,7 +740,7 @@ struct Index {
 
   onPageShow(): void {
     // 从 Game 页返回后刷新列表（沙箱内文件可能被外部工具修改）
-    this.refreshRomList();
+    this.requestRomRefresh();
     this.favoriteNames = loadFavoriteNames(getContext(this).filesDir);
     // Game 页全屏退出会恢复系统栏，按当前页签刷新状态栏样式保持与页面背景一致
     this.applyTabBarStyle();

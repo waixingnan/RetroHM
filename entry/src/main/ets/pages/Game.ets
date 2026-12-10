@@ -428,6 +428,8 @@ struct Game {
 
   /** 启动中遮罩透明度：进页显示（黑底加载层），画面首帧出现后淡出 */
   @Local bootMaskOpacity: number = 1;
+  /** 遮罩强制淡出截止时间戳（ms；0 表示未开始计时） */
+  private bootMaskDeadline: number = 0;
 
   /** 退出确认弹层显隐（页面内自绘，随内容方向旋转） */
   @Local showExitConfirm: boolean = false;
@@ -579,20 +581,27 @@ struct Game {
     this.fpsText = `${Math.round(retrohost.getFps())} FPS`;
   }
 
-  /** 启动帧率轮询（启动成功后调用；500ms 粒度足够显示刷新） */
+  /** 启动帧率轮询（启动成功后调用；500ms 粒度足够显示刷新，同时驱动遮罩淡出判断） */
   private startFpsTimer(): void {
     this.stopFpsTimer();
     this.refreshFpsText();
     this.fpsTimerId = setInterval(() => {
       this.refreshFpsText();
+      this.tryHideBootMask();
     }, 500);
   }
 
-  /** 启动遮罩淡出：启动链路完成后延时淡出，画面出现前不露出黑屏空窗 */
+  /** 启动遮罩淡出：核心已出帧（实测帧率 > 0）后淡出，画面出现前不露出黑屏空窗；
+   *  3 秒兜底强制淡出，避免核心无帧率统计时长期黑屏 */
   private tryHideBootMask(): void {
     if (this.bootMaskOpacity <= 0 || this.leavingPage) {
       return;
     }
+    const timedOut = this.bootMaskDeadline > 0 && Date.now() >= this.bootMaskDeadline;
+    if (retrohost.getFps() <= 0 && !timedOut) {
+      return;
+    }
+    this.bootMaskDeadline = 0;
     this.getUIContext().animateTo({ duration: 400, curve: Curve.EaseOut }, (): void => {
       this.bootMaskOpacity = 0;
     });
@@ -1178,7 +1187,7 @@ struct Game {
   private leavingPage: boolean = false;
 
   /** 启动链路：初始化 → 画面设置 → 加载核心 → 加载 ROM → 开始运行。
-   *  启动完成后延时淡出遮罩，并按设置自动读档（槽位为空时不阻断游戏）。 */
+   *  启动后按设置自动读档（槽位为空时不阻断游戏），遮罩在出帧后淡出。 */
   private async launchGame(): Promise<void> {
     try {
       retrohost.init(getContext(this).filesDir);
@@ -1188,11 +1197,10 @@ struct Game {
       }
       retrohost.loadRom(this.romPath); // 失败时原生层抛错，进入 catch
       retrohost.start();
-      this.startFpsTimer(); // 帧率轮询（顶栏红色帧率显示）
-      // 遮罩延时淡出：与详情页启动遮罩视觉衔接，画面出现前不露出黑屏空窗
-      setTimeout((): void => {
-        this.tryHideBootMask();
-      }, 800);
+      this.startFpsTimer(); // 帧率轮询（顶栏红色帧率显示，同时驱动遮罩淡出）
+      // 遮罩：出帧后由帧率轮询触发淡出；3 秒兜底避免核心无帧率统计时长期黑屏
+      this.bootMaskDeadline = Date.now() + 3000;
+      this.tryHideBootMask();
       // 启动后自动读档（默认槽 1；设置关闭或槽位为空时不阻断游戏）
       if (this.autoLoadSlot >= 0) {
         try {
@@ -1201,7 +1209,8 @@ struct Game {
         } catch (error) {
           // 自动读档失败（槽位为空等）不阻断游戏
         }
-      }    } catch (error) {
+      }
+    } catch (error) {
       const err = error as BusinessError;
       this.loadError = err.message === CORE_LOAD_FAILED_MARK
         ? $r('app.string.game_core_load_failed')
@@ -1251,13 +1260,10 @@ struct Game {
       this.offsetsLandscape = appSettings.padOffsetsLandscape;
     }
     this.applyActiveOffsetsToState();
-    // 声明状态栏所有权归本页：GameDetail onHidden 检测此标志跳过默认样式恢复，
-    // 避免其异步恢复链路晚到覆盖本页"透明底+白图标"设置（异步竞态）
-    AppStorage.setOrCreate('gameStatusBarOwned', true);
     this.applyImmersive();
     this.refreshScreenSize(); // 初始布局尺寸（编辑态拖拽钳制基准）
 
-    // 启动链路（异步：PPSSPP 首次运行需解压核心资源）
+    // 启动链路（异步：加载核心与 ROM 可能耗时，遮罩在此期间保持）
     this.launchGame();
   }
 
@@ -1280,12 +1286,9 @@ struct Game {
     // 恢复系统栏、非全屏与方向跟随（兜底：正常退出路径已在
     // exitGame 返回后恢复，此处仅覆盖异常退出场景）
     this.restoreBars();
-    // 状态栏所有权交还：GameDetail 返回/跳转其他页面时恢复默认样式
-    AppStorage.setOrCreate('gameStatusBarOwned', false);
   }
 
-  /** 页面完全显示后兜底重申沉浸样式（幂等）：压过 GameDetail onHidden
-   *  可能晚到的异步状态栏恢复，确保状态栏恒为透明底+白图标 */
+  /** 页面完全显示后兜底重申沉浸样式（幂等）：从后台/其他页面返回时保持全屏与透明状态栏 */
   onPageShow(): void {
     if (this.romPath !== '') {
       this.applyImmersive();
@@ -1352,24 +1355,9 @@ struct Game {
     }
   }
 
-  /** ABXY 面键标签：PSP 核心显示 PS 原生符号（A=○ B=× X=△ Y=□），其余核心显示字母。
-   *  PSP 游戏内"按 OK/确定"提示即确认键 ○（A 键位），显示符号让用户直接对应 */
+  /** ABXY 面键标签：各核心统一显示字母 */
   private faceLabel(letter: string): string {
-    if (this.coreId !== 'ppsspp') {
-      return letter;
-    }
-    switch (letter) {
-      case 'A':
-        return '○';
-      case 'B':
-        return '×';
-      case 'X':
-        return '△';
-      case 'Y':
-        return '□';
-      default:
-        return letter;
-    }
+    return letter;
   }
 
   /** 虚拟手柄公共层：方向键组、开始/选择、A/B/X/Y 全部为本容器的直接子节点，

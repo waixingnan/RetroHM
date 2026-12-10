@@ -20,7 +20,7 @@
 
 import { fileIo as fs } from '@kit.CoreFileKit';
 import { fileUri } from '@kit.CoreFileKit';
-import { http } from '@kit.NetworkKit';
+import { http, connection } from '@kit.NetworkKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { image } from '@kit.ImageKit';
@@ -702,7 +702,15 @@ function ensureThumbnailDetail(filesDir: string, rom: RomEntry): Promise<ThumbFe
     hilog.info(LOG_DOMAIN, LOG_TAG, 'thumb skip (switch off): %{public}s', rom.name);
     return Promise.resolve(ThumbFetchResult.SWITCH_OFF);
   }
-  if (gMissSet.has(rom.name)) {
+  // 无网络（含单机版未申请 INTERNET 权限）时直接视为无封面：
+  // 避免每个卡片挂载都发起注定失败的 HTTP 请求并反复重试
+  try {
+    if (!connection.hasDefaultNetSync()) {
+      return Promise.resolve(ThumbFetchResult.NOT_FOUND);
+    }
+  } catch (error) {
+    return Promise.resolve(ThumbFetchResult.NOT_FOUND);
+  }  if (gMissSet.has(rom.name)) {
     hilog.info(LOG_DOMAIN, LOG_TAG, 'thumb skip (missed before): %{public}s', rom.name);
     return Promise.resolve(ThumbFetchResult.NOT_FOUND);
   }

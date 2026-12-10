@@ -246,7 +246,8 @@ export function loadGameSettings(filesDir: string, romName: string): GameSetting
     if (typeof raw.showPad === 'boolean') {
       result.showPad = raw.showPad;
     }
-    if (typeof raw.autoLoadSlot === 'number') {
+    if (typeof raw.autoLoadSlot === 'number' && Number.isInteger(raw.autoLoadSlot)
+      && raw.autoLoadSlot >= -1 && raw.autoLoadSlot < SLOT_COUNT) {
       result.autoLoadSlot = raw.autoLoadSlot;
     }
     if (raw.orientation === 'landscape' || raw.orientation === 'portrait') {

@@ -15,8 +15,6 @@ export interface AppSettingsData {
   vibrationEnabled: boolean; // 按键震动反馈总开关
   vibrationLevel: string; // 按键震动反馈档位：'high' | 'mid' | 'low'
   themeMode: string; // 主题模式：'auto' 跟随系统 | 'dark' 深色 | 'light' 浅色
-  screenFilter: string; // 画面滤镜：'off' 关闭 | 'scanline' 扫描线 | 'crt' CRT | 'dotmatrix' 点阵
-  filterIntensity: number; // 滤镜强度：0.1-1.0，越大效果越明显
   fetchArtwork: boolean; // 联网获取游戏封面（libretro 缩略图库，仅本机缓存显示）
   gameDisplayMode: string; // 游戏页展示方式：'list' 列表 | 'grid' 网格（卡片式大海报）
   showFps: boolean; // 游戏帧率显示总开关（全部游戏生效；单游戏可在详情页/游戏内单独关闭）
@@ -32,8 +30,6 @@ export function defaultAppSettings(): AppSettingsData {
     vibrationEnabled: true,
     vibrationLevel: 'mid',
     themeMode: 'auto',
-    screenFilter: 'off',
-    filterIntensity: 0.5,
     fetchArtwork: true,
     gameDisplayMode: 'list',
     showFps: true,
@@ -61,13 +57,6 @@ export function loadAppSettings(filesDir: string): AppSettingsData {
     }
     if (raw.themeMode === 'auto' || raw.themeMode === 'dark' || raw.themeMode === 'light') {
       result.themeMode = raw.themeMode;
-    }
-    if (raw.screenFilter === 'off' || raw.screenFilter === 'scanline'
-      || raw.screenFilter === 'crt' || raw.screenFilter === 'dotmatrix') {
-      result.screenFilter = raw.screenFilter;
-    }
-    if (typeof raw.filterIntensity === 'number' && !Number.isNaN(raw.filterIntensity)) {
-      result.filterIntensity = Math.min(1.0, Math.max(0.1, raw.filterIntensity));
     }
     if (raw.fetchArtwork === false) {
       result.fetchArtwork = false;
@@ -127,39 +116,6 @@ export function applyThemeMode(applicationContext: common.ApplicationContext, th
   } catch (error) {
     // 设置失败时忽略，保持当前模式
   }
-}
-
-/**
- * 画面滤镜名称 → 原生滤镜编号（retrohost.setScreenFilter 的 filterId 参数）。
- * 'off' 返回 0（关闭），其余返回 1/2/3；未知名称一律返回 0。
- */
-export function screenFilterIdOf(name: string): number {
-  if (name === 'scanline') {
-    return 1;
-  }
-  if (name === 'crt') {
-    return 2;
-  }
-  if (name === 'dotmatrix') {
-    return 3;
-  }
-  return 0;
-}
-
-/**
- * 画面滤镜名称 → 用户可见名称（设置页展示用）。
- */
-export function screenFilterLabelOf(name: string): ResourceStr {
-  if (name === 'scanline') {
-    return $r('app.string.common_filter_scanline');
-  }
-  if (name === 'crt') {
-    return $r('app.string.common_filter_crt');
-  }
-  if (name === 'dotmatrix') {
-    return $r('app.string.common_filter_dotmatrix');
-  }
-  return $r('app.string.common_filter_off');
 }
 
 export function applyAppLanguage(language: string): void {
