@@ -22,6 +22,15 @@ export const MEMBER_PRICE_DISPLAY: string = '¥9.90';
 /** 非会员可导入的 ROM 数量上限 */
 export const FREE_IMPORT_LIMIT: number = 3;
 
+/**
+ * 【会员收费已屏蔽】true：关闭全部会员限制与购买/恢复入口——
+ *   - 导入不再受 FREE_IMPORT_LIMIT 限制；
+ *   - 首页不再弹出会员购买弹窗；
+ *   - 购买/恢复流程直接返回，不拉起 IAP 收银台。
+ * 如需恢复收费功能，改回 false 即可（相关调用点均保留）。
+ */
+export const MEMBERSHIP_DISABLED: boolean = true;
+
 /** MembershipRecord —— 本地会员记录（membership.json） */
 interface MembershipRecord {
   lifetime: boolean;
@@ -179,6 +188,10 @@ function isMemberOrder(payload: PurchaseOrderPayloadRaw): boolean {
  * 返回 true 表示购买成功（或已拥有该商品）；用户取消返回 false；其他失败抛出 BusinessError。
  */
 export async function purchaseMembership(context: common.UIAbilityContext): Promise<boolean> {
+  // 【会员收费已屏蔽】不拉起收银台
+  if (MEMBERSHIP_DISABLED) {
+    return false;
+  }
   // 检查当前华为账号所在服务地是否支持 IAP（未登录/不支持地区会抛错）
   try {
     await iap.queryEnvironmentStatus(context);
@@ -228,6 +241,10 @@ export async function purchaseMembership(context: common.UIAbilityContext): Prom
  * 找到有效会员订单返回 true（并补发货）；未登录、网络异常或未购买返回 false。
  */
 export async function restoreMembership(context: common.UIAbilityContext): Promise<boolean> {
+  // 【会员收费已屏蔽】不查询已购记录
+  if (MEMBERSHIP_DISABLED) {
+    return false;
+  }
   const parameter: iap.QueryPurchasesParameter = {
     productType: iap.ProductType.NONCONSUMABLE,
     queryType: iap.PurchaseQueryType.CURRENT_ENTITLEMENT,

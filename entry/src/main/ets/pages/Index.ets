@@ -36,6 +36,7 @@ import { deleteRomWithSaves, extensionOf } from '../common/GameUtil';
 import { loadFavoriteNames, saveFavoriteNames, isFavorite } from '../common/FavoriteUtil';
 import {
   FREE_IMPORT_LIMIT,
+  MEMBERSHIP_DISABLED,
   isDevUnlocked,
   loadLocalMembership,
   restoreMembership,
@@ -333,6 +334,10 @@ struct Index {
 
   /** 会员导入限制是否生效（终身会员或 24 小时开发者临时解锁期内不限制） */
   private memberLimited(): boolean {
+    // 【会员收费已屏蔽】不限制导入数量
+    if (MEMBERSHIP_DISABLED) {
+      return false;
+    }
     return !this.isMember && !isDevUnlocked(getContext(this).filesDir);
   }
 
@@ -669,7 +674,10 @@ struct Index {
               if (raw.resultType === 1 && !this.privacyConsented) {
                 this.privacyConsented = true;
                 this.unsubscribePrivacyConsentEvent();
-                this.restoreMemberFromIap();
+                // 【会员收费已屏蔽】不恢复会员
+                if (!MEMBERSHIP_DISABLED) {
+                  this.restoreMemberFromIap();
+                }
               }
             });
         } catch (error) {
@@ -728,7 +736,10 @@ struct Index {
     this.isMember = loadLocalMembership(getContext(this).filesDir);
     this.privacyConsented = this.queryPrivacyConsented();
     if (this.privacyConsented) {
-      this.restoreMemberFromIap();
+      // 【会员收费已屏蔽】不从账号已购记录恢复会员
+      if (!MEMBERSHIP_DISABLED) {
+        this.restoreMemberFromIap();
+      }
     } else {
       this.subscribePrivacyConsentEvent();
     }

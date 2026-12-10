@@ -7,7 +7,7 @@
  */
 
 import { bundleManager } from '@kit.AbilityKit';
-import { unlockMembershipTemporarily } from '../common/MemberUtil';
+import { MEMBERSHIP_DISABLED, unlockMembershipTemporarily } from '../common/MemberUtil';
 import { applyStatusBarColor } from '../common/StatusBarUtil';
 
 /** CoreCredit —— 内置模拟器核心条目 */
@@ -61,6 +61,10 @@ struct About {
 
   /** 「拾光模拟器」点击：2 秒内连点 5 次临时解锁会员限制（24 小时后自动恢复） */
   private onAppTitleTap(): void {
+    // 【会员收费已屏蔽】临时解锁入口不再生效
+    if (MEMBERSHIP_DISABLED) {
+      return;
+    }
     const now = Date.now();
     if (now - this.titleLastTapMs > 2000) {
       this.titleTapCount = 0;
