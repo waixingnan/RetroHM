@@ -10,15 +10,15 @@ import { loadAppSettings, saveAppSettings } from '../common/AppSettingsUtil';
 
 /** VibrationOption —— 按键震动反馈档位选项 */
 interface VibrationOption {
-  label: string; // 显示名（高/中/低）
+  label: ResourceStr; // 显示名（高/中/低）
   value: string; // 档位值（high/mid/low）
 }
 
 /** 按键震动反馈档位选项（设置页「按键震动反馈」） */
 const VIBRATION_OPTIONS: VibrationOption[] = [
-  { label: '高', value: 'high' },
-  { label: '中', value: 'mid' },
-  { label: '低', value: 'low' },
+  { label: $r('app.string.settings_vibration_high'), value: 'high' },
+  { label: $r('app.string.settings_vibration_mid'), value: 'mid' },
+  { label: $r('app.string.settings_vibration_low'), value: 'low' },
 ];
 
 /** 路由表 buildMethod（router_map.json → SettingsBuilder） */
@@ -124,10 +124,10 @@ struct Settings {
           Column() {
             Row() {
               Column() {
-                Text('联网获取游戏封面')
+                Text($r('app.string.settings_fetch_artwork'))
                   .fontSize(15)
                   .fontColor($r('app.color.text_primary'))
-                Text('从开源社区数据库下载封面，仅本机缓存显示')
+                Text($r('app.string.settings_fetch_artwork_desc'))
                   .fontSize(11)
                   .fontColor($r('app.color.text_secondary'))
                   .margin({ top: 2 })
@@ -154,10 +154,10 @@ struct Settings {
           Column() {
             Row() {
               Column() {
-                Text('游戏帧率显示')
+                Text($r('app.string.settings_show_fps'))
                   .fontSize(15)
                   .fontColor($r('app.color.text_primary'))
-                Text('在游戏界面显示运行帧率，全局生效')
+                Text($r('app.string.settings_show_fps_desc'))
                   .fontSize(11)
                   .fontColor($r('app.color.text_secondary'))
                   .margin({ top: 2 })
@@ -183,10 +183,10 @@ struct Settings {
           Column({ space: 10 }) {
             Row() {
               Column() {
-                Text('按键震动反馈')
+                Text($r('app.string.settings_vibration'))
                   .fontSize(15)
                   .fontColor($r('app.color.text_primary'))
-                Text('游戏内虚拟手柄按键按下时震动')
+                Text($r('app.string.settings_vibration_desc'))
                   .fontSize(11)
                   .fontColor($r('app.color.text_secondary'))
                   .margin({ top: 2 })
@@ -268,7 +268,7 @@ struct Settings {
       .width('100%')
       .height('100%')
     }
-    .title('设置')
+    .title($r('app.string.settings_title'))
     .backgroundColor($r('app.color.page_background'))
   }
 }

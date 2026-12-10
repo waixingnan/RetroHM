@@ -1,0 +1,1496 @@
+{
+    "string":  [
+                   {
+                       "name":  "mine_language_desc",
+                       "value":  "跟随系统、简体中文、繁體中文、English"
+                   },
+                   {
+                       "name":  "privacy_local_title",
+                       "value":  "拾光模拟器隐私协议"
+                   },
+                   {
+                       "name":  "privacy_local_effective",
+                       "value":  "生效日期：%s"
+                   },
+                   {
+                       "name":  "privacy_local_intro",
+                       "value":  "欢迎使用拾光模拟器（以下简称“本应用”）。我们深知个人信息对您的重要性，将以高度审慎的义务对待您的信息。本协议向您说明本应用收集、使用、存储和保护信息的方式。本应用为单机应用，不连接互联网，不上传、不共享您的任何信息。"
+                   },
+                   {
+                       "name":  "privacy_sec1_title",
+                       "value":  "1. 信息的收集"
+                   },
+                   {
+                       "name":  "privacy_sec1_p1",
+                       "value":  "为实现游戏功能，在获取您的同意后，本应用会在后台运行时收集必要的“应用设置信息”（如震动反馈档位、主题模式、画面滤镜等偏好设置）。"
+                   },
+                   {
+                       "name":  "privacy_sec1_p2",
+                       "value":  "上述信息仅保存在您设备的本地存储空间中，不会上传至任何服务器，也不会与您的个人身份关联。除此之外，本应用不收集其他任何个人信息。"
+                   },
+                   {
+                       "name":  "privacy_sec1_p3",
+                       "value":  "应用运行过程中产生的其他数据（包括您导入的游戏文件、游戏存档、收藏记录与封面缓存）均仅保存在您设备的本地存储空间中。"
+                   },
+                   {
+                       "name":  "privacy_sec2_title",
+                       "value":  "2. 设备权限的使用"
+                   },
+                   {
+                       "name":  "privacy_sec2_p1",
+                       "value":  "为实现相应功能，本应用仅申请以下权限："
+                   },
+                   {
+                       "name":  "privacy_sec2_p2",
+                       "value":  "震动权限（ohos.permission.VIBRATE）：用于游戏按键的震动反馈。"
+                   },
+                   {
+                       "name":  "privacy_sec2_p3",
+                       "value":  "除此之外，本应用未申请其他敏感权限（如位置、通讯录、麦克风、相机等）。当您通过系统文件选择器或相册选择器主动选择文件、图片时，访问权限由系统在本次操作中临时授予，本应用无法读取您未主动选择的内容。"
+                   },
+                   {
+                       "name":  "privacy_sec3_title",
+                       "value":  "3. 第三方共享、委托处理与转让"
+                   },
+                   {
+                       "name":  "privacy_sec3_p1",
+                       "value":  "本应用不向任何第三方共享、委托处理或转让您的个人信息，也不参与任何形式的个人信息交易。"
+                   },
+                   {
+                       "name":  "privacy_sec4_title",
+                       "value":  "4. 第三方 SDK"
+                   },
+                   {
+                       "name":  "privacy_sec4_p1",
+                       "value":  "本应用未接入任何第三方 SDK，不包含广告、统计分析、消息推送等组件。"
+                   },
+                   {
+                       "name":  "privacy_sec5_title",
+                       "value":  "5. 信息的管理"
+                   },
+                   {
+                       "name":  "privacy_sec5_p1",
+                       "value":  "对于本应用收集的应用设置信息，您可以随时在应用内修改相应设置项（如震动反馈、主题模式、画面滤镜等）。"
+                   },
+                   {
+                       "name":  "privacy_sec5_p2",
+                       "value":  "对于存储在设备本地的应用数据，您可通过以下方式自主管理："
+                   },
+                   {
+                       "name":  "privacy_sec5_p3",
+                       "value":  "在应用内删除游戏、存档或收藏记录；"
+                   },
+                   {
+                       "name":  "privacy_sec5_p4",
+                       "value":  "通过系统“设置 > 应用和服务 > 应用管理”清除应用数据或卸载本应用，即可一次性删除存储在本机的全部数据。"
+                   },
+                   {
+                       "name":  "privacy_sec6_title",
+                       "value":  "6. 数据存储"
+                   },
+                   {
+                       "name":  "privacy_sec6_p1",
+                       "value":  "您的全部数据仅存储于设备本地的应用沙箱目录中，存储地点为中国境内（设备本体），不涉及数据跨境传输，不上传云端服务器。卸载应用后，本地数据将被系统自动清除。"
+                   },
+                   {
+                       "name":  "privacy_sec7_title",
+                       "value":  "7. 未成年人保护"
+                   },
+                   {
+                       "name":  "privacy_sec7_p1",
+                       "value":  "本应用高度重视未成年人个人信息的保护，严格遵守未成年人保护相关法律法规。本应用仅在本地存储必要的应用设置信息，不提供任何需要真实身份信息的付费或社交功能，未成年人可放心使用。若您是未成年人的监护人，对使用本应用有任何疑问，可通过本协议第 8 条的联系方式与我们联系。"
+                   },
+                   {
+                       "name":  "privacy_sec8_title",
+                       "value":  "8. 联系方式"
+                   },
+                   {
+                       "name":  "privacy_sec8_p1",
+                       "value":  "如您对本协议或个人信息保护有任何疑问、意见或建议，可通过以下方式联系我们："
+                   },
+                   {
+                       "name":  "privacy_sec8_p2",
+                       "value":  "电子邮箱：zhuqinghua_9@163.com"
+                   },
+                   {
+                       "name":  "privacy_sec8_p3",
+                       "value":  "责任主体：朱庆华"
+                   },
+                   {
+                       "name":  "privacy_sec8_p4",
+                       "value":  "一般情况下，我们将在收到您的反馈后 15 个工作日内予以回复。"
+                   },
+                   {
+                       "name":  "privacy_sec9_title",
+                       "value":  "9. 协议的生效与更新"
+                   },
+                   {
+                       "name":  "privacy_sec9_p1",
+                       "value":  "本协议自 %s 起生效。若协议内容发生变更，我们将随应用版本更新向您展示修订后的协议文本。"
+                   },
+                   {
+                       "name":  "EntryAbility_label",
+                       "value":  "拾光模拟器"
+                   },
+                   {
+                       "name":  "about_app_name",
+                       "value":  "拾光模拟器"
+                   },
+                   {
+                       "name":  "about_core_thanks",
+                       "value":  "以上核心均来自开源项目，遵循各自的开源许可协议，在此一并致谢。"
+                   },
+                   {
+                       "name":  "about_core_title",
+                       "value":  "内置模拟器核心"
+                   },
+                   {
+                       "name":  "about_dev_unlock_toast",
+                       "value":  "会员限制已解锁，24 小时后自动恢复"
+                   },
+                   {
+                       "name":  "about_intro_desc",
+                       "value":  "拾光模拟器是一款本地复古游戏模拟器（GB/GBC、FC/NES、SFC/SNES、MD），所有游戏、存档与设置数据均保存在设备本地，无需联网即可使用。"
+                   },
+                   {
+                       "name":  "about_intro_title",
+                       "value":  "应用简介"
+                   },
+                   {
+                       "name":  "about_title",
+                       "value":  "关于"
+                   },
+                   {
+                       "name":  "about_version",
+                       "value":  "版本 %s"
+                   },
+                   {
+                       "name":  "common_filter_crt",
+                       "value":  "CRT"
+                   },
+                   {
+                       "name":  "common_filter_dotmatrix",
+                       "value":  "点阵"
+                   },
+                   {
+                       "name":  "common_filter_off",
+                       "value":  "关闭"
+                   },
+                   {
+                       "name":  "common_filter_scanline",
+                       "value":  "扫描线"
+                   },
+                   {
+                       "name":  "common_formats_hint",
+                       "value":  "GB/GBC：gb gbc dmg sgb\nFC/NES：nes fds unf unif qd\nSFC/SNES：smc sfc swc fig\nMD：md gen smd bin cue iso\nPSP：iso cso pbp chd\nzip 压缩包将自动解压提取"
+                   },
+                   {
+                       "name":  "detail_auto_save",
+                       "value":  "自动存读档"
+                   },
+                   {
+                       "name":  "detail_auto_save_hint",
+                       "value":  "退出时自动存档、启动后自动读档（默认槽 1）"
+                   },
+                   {
+                       "name":  "detail_cancel",
+                       "value":  "取消"
+                   },
+                   {
+                       "name":  "detail_category",
+                       "value":  "分类"
+                   },
+                   {
+                       "name":  "detail_confirm",
+                       "value":  "确定"
+                   },
+                   {
+                       "name":  "detail_core",
+                       "value":  "模拟核心"
+                   },
+                   {
+                       "name":  "detail_delete",
+                       "value":  "删除"
+                   },
+                   {
+                       "name":  "detail_delete_failed",
+                       "value":  "删除失败：%s"
+                   },
+                   {
+                       "name":  "detail_delete_rom",
+                       "value":  "删除游戏"
+                   },
+                   {
+                       "name":  "detail_delete_rom_confirm",
+                       "value":  "确定删除「%s」吗？\n游戏文件、存档与设置将一并删除，不可恢复。"
+                   },
+                   {
+                       "name":  "detail_delete_save_title",
+                       "value":  "删除存档"
+                   },
+                   {
+                       "name":  "detail_delete_slot_confirm",
+                       "value":  "确定删除「槽 %d」的即时存档吗？该操作不可恢复。"
+                   },
+                   {
+                       "name":  "detail_deleted",
+                       "value":  "已删除"
+                   },
+                   {
+                       "name":  "detail_empty_slot",
+                       "value":  "空槽位"
+                   },
+                   {
+                       "name":  "detail_fav_hint",
+                       "value":  "收藏后可在首页「收藏」页签快速找到"
+                   },
+                   {
+                       "name":  "detail_fav_shown_hint",
+                       "value":  "已在首页「收藏」页签中展示"
+                   },
+                   {
+                       "name":  "detail_favorite_game",
+                       "value":  "收藏游戏"
+                   },
+                   {
+                       "name":  "detail_favorited",
+                       "value":  "已收藏"
+                   },
+                   {
+                       "name":  "detail_file_name",
+                       "value":  "文件名"
+                   },
+                   {
+                       "name":  "detail_format",
+                       "value":  "格式"
+                   },
+                   {
+                       "name":  "detail_fps",
+                       "value":  "帧率显示"
+                   },
+                   {
+                       "name":  "detail_fps_hint",
+                       "value":  "关闭后此游戏不显示帧率，不影响其它游戏"
+                   },
+                   {
+                       "name":  "detail_info_section",
+                       "value":  "游戏信息"
+                   },
+                   {
+                       "name":  "detail_mtime",
+                       "value":  "修改时间"
+                   },
+                   {
+                       "name":  "detail_name_empty",
+                       "value":  "名称不能为空"
+                   },
+                   {
+                       "name":  "detail_off",
+                       "value":  "关闭"
+                   },
+                   {
+                       "name":  "detail_orientation",
+                       "value":  "屏幕方向"
+                   },
+                   {
+                       "name":  "detail_orientation_default",
+                       "value":  "默认横屏"
+                   },
+                   {
+                       "name":  "detail_orientation_hint",
+                       "value":  "进入游戏时默认横屏全屏，可切换竖屏"
+                   },
+                   {
+                       "name":  "detail_orientation_landscape",
+                       "value":  "横屏"
+                   },
+                   {
+                       "name":  "detail_orientation_portrait",
+                       "value":  "竖屏"
+                   },
+                   {
+                       "name":  "detail_pad_opacity",
+                       "value":  "按键透明度"
+                   },
+                   {
+                       "name":  "detail_pad_size",
+                       "value":  "按键大小"
+                   },
+                   {
+                       "name":  "detail_page_title",
+                       "value":  "游戏详情"
+                   },
+                   {
+                       "name":  "detail_path",
+                       "value":  "存储路径"
+                   },
+                   {
+                       "name":  "detail_rename",
+                       "value":  "重命名"
+                   },
+                   {
+                       "name":  "detail_rename_duplicate",
+                       "value":  "已存在同名游戏"
+                   },
+                   {
+                       "name":  "detail_rename_failed",
+                       "value":  "重命名失败：%s"
+                   },
+                   {
+                       "name":  "detail_rename_game",
+                       "value":  "重命名游戏"
+                   },
+                   {
+                       "name":  "detail_rename_placeholder",
+                       "value":  "输入新的游戏名称"
+                   },
+                    {
+                        "name":  "detail_rename_success",
+                        "value":  "重命名成功"
+                    },
+                    {
+                        "name":  "detail_rename_display_failed",
+                        "value":  "无法读取游戏标题，重命名失败"
+                    },
+                   {
+                       "name":  "detail_save_section",
+                       "value":  "游戏存档"
+                   },
+                   {
+                       "name":  "detail_settings_section",
+                       "value":  "当前游戏设置"
+                   },
+                   {
+                       "name":  "detail_show_pad",
+                       "value":  "显示虚拟手柄"
+                   },
+                   {
+                       "name":  "detail_show_pad_hint",
+                       "value":  "关闭后游戏画面更大，适合外接手柄"
+                   },
+                   {
+                       "name":  "detail_size",
+                       "value":  "大小"
+                   },
+                   {
+                       "name":  "detail_slot_deleted",
+                       "value":  "已删除槽 %d 存档"
+                   },
+                   {
+                       "name":  "detail_slot_n",
+                       "value":  "槽 %d"
+                   },
+                   {
+                       "name":  "detail_start_game",
+                       "value":  "开始游戏"
+                   },
+                   {
+                       "name":  "detail_state_slot",
+                       "value":  "即时存档 · 槽 %d"
+                   },
+                   {
+                       "name":  "detail_stick",
+                       "value":  "摇杆控制方向"
+                   },
+                   {
+                       "name":  "detail_stick_hint",
+                       "value":  "用虚拟摇杆替代十字方向键"
+                   },
+                   {
+                       "name":  "detail_swap_pad",
+                       "value":  "按键位置互换"
+                   },
+                   {
+                       "name":  "detail_swap_pad_hint",
+                       "value":  "方向键与 A/B/X/Y 左右互换（左手习惯）"
+                   },
+                   {
+                       "name":  "detail_unfavorited",
+                       "value":  "已取消收藏"
+                   },
+                   {
+                       "name":  "detail_unknown",
+                       "value":  "未知"
+                   },
+                   {
+                       "name":  "favtab_empty",
+                       "value":  "暂无收藏的游戏"
+                   },
+                   {
+                       "name":  "favtab_empty_hint",
+                       "value":  "在「游戏」页点击 ☆ 即可收藏喜欢的游戏"
+                   },
+                   {
+                       "name":  "favtab_title",
+                       "value":  "收藏"
+                   },
+                   {
+                       "name":  "filter_crt_desc",
+                       "value":  "扫描线叠加 RGB 荫罩条纹，还原老式彩电质感"
+                   },
+                   {
+                       "name":  "filter_dotmatrix",
+                       "value":  "点阵"
+                   },
+                   {
+                       "name":  "filter_dotmatrix_desc",
+                       "value":  "模拟液晶点阵屏幕的横竖像素网格"
+                   },
+                   {
+                       "name":  "filter_hint",
+                       "value":  "选择游戏画面滤镜效果，进入游戏时生效。"
+                   },
+                   {
+                       "name":  "filter_intensity",
+                       "value":  "滤镜强度"
+                   },
+                   {
+                       "name":  "filter_intensity_desc",
+                       "value":  "强度越大，扫描线/网格/荫罩效果越明显。"
+                   },
+                   {
+                       "name":  "filter_off",
+                       "value":  "关闭"
+                   },
+                   {
+                       "name":  "filter_off_desc",
+                       "value":  "不应用任何滤镜，原始像素直通显示"
+                   },
+                   {
+                       "name":  "filter_scanline",
+                       "value":  "扫描线"
+                   },
+                   {
+                       "name":  "filter_scanline_desc",
+                       "value":  "模拟 CRT 电视的水平扫描线明暗条纹"
+                   },
+                   {
+                       "name":  "filter_title",
+                       "value":  "画面滤镜"
+                   },
+                   {
+                       "name":  "game_back",
+                       "value":  "返回"
+                   },
+                   {
+                       "name":  "game_button_opacity",
+                       "value":  "按键透明度"
+                   },
+                   {
+                       "name":  "game_button_size",
+                       "value":  "按键大小"
+                   },
+                   {
+                       "name":  "game_core_load_failed",
+                       "value":  "核心加载失败"
+                   },
+                   {
+                       "name":  "game_current",
+                       "value":  "当前"
+                   },
+                   {
+                       "name":  "game_delete_failed",
+                       "value":  "删除失败：%s"
+                   },
+                   {
+                       "name":  "game_edit_button_layout",
+                       "value":  "编辑按键位置"
+                   },
+                   {
+                       "name":  "game_edit_buttons",
+                       "value":  "编辑按键"
+                   },
+                   {
+                       "name":  "game_edit_hint_group",
+                       "value":  "整组调整：方向键/摇杆、开始/选择、A/B/X/Y 各自作为整组拖动"
+                   },
+                   {
+                       "name":  "game_edit_hint_group_full",
+                       "value":  "整组调整：拖动方向键/摇杆、开始/选择、A/B/X/Y 所在组整体移动，完成后点「完成编辑」保存"
+                   },
+                   {
+                       "name":  "game_edit_hint_single",
+                       "value":  "单独调整：拖动方向键、开始/选择、A/B/X/Y 中的单个按键"
+                   },
+                   {
+                       "name":  "game_edit_hint_single_full",
+                       "value":  "单独调整：拖动方向键、开始/选择、A/B/X/Y 中的单个按键，完成后点「完成编辑」保存"
+                   },
+                   {
+                       "name":  "game_exit",
+                       "value":  "退出"
+                   },
+                   {
+                       "name":  "game_exit_confirm_msg",
+                       "value":  "退出时会自动保存游戏进度，\n确定要退出吗？"
+                   },
+                   {
+                       "name":  "game_finish_editing",
+                       "value":  "完成编辑"
+                   },
+                   {
+                       "name":  "game_fps_display",
+                       "value":  "帧率显示"
+                   },
+                   {
+                       "name":  "game_group_adjust",
+                       "value":  "整组位置调整"
+                   },
+                   {
+                       "name":  "game_instant_save_load",
+                       "value":  "即时存档 / 读档"
+                   },
+                   {
+                       "name":  "game_landscape",
+                       "value":  "横屏"
+                   },
+                   {
+                       "name":  "game_launch_failed",
+                       "value":  "启动失败"
+                   },
+                   {
+                       "name":  "game_load",
+                       "value":  "读档"
+                   },
+                   {
+                       "name":  "game_load_failed",
+                       "value":  "读档失败：%s"
+                   },
+                   {
+                       "name":  "game_loaded_slot",
+                       "value":  "已读取槽 %d"
+                   },
+                   {
+                       "name":  "game_long_press_delete",
+                       "value":  "长按删除"
+                   },
+                   {
+                       "name":  "game_missing_params",
+                       "value":  "页面参数缺失"
+                   },
+                   {
+                       "name":  "game_pad_layout_reset",
+                       "value":  "按键位置已重置"
+                   },
+                   {
+                       "name":  "game_pad_layout_saved",
+                       "value":  "按键布局已保存"
+                   },
+                   {
+                       "name":  "game_paused",
+                       "value":  "已暂停"
+                   },
+                   {
+                       "name":  "game_portrait",
+                       "value":  "竖屏"
+                   },
+                   {
+                       "name":  "game_quit_game",
+                       "value":  "退出游戏"
+                   },
+                   {
+                       "name":  "game_ratio_fit",
+                       "value":  "适配"
+                   },
+                   {
+                       "name":  "game_ratio_stretch",
+                       "value":  "拉伸"
+                   },
+                   {
+                       "name":  "game_reset_button_layout",
+                       "value":  "重置按键位置"
+                   },
+                   {
+                       "name":  "game_resume_game",
+                       "value":  "继续游戏"
+                   },
+                   {
+                       "name":  "game_save",
+                       "value":  "存档"
+                   },
+                   {
+                       "name":  "game_save_and_exit",
+                       "value":  "保存并退出"
+                   },
+                   {
+                       "name":  "game_save_failed",
+                       "value":  "存档失败：%s"
+                   },
+                   {
+                       "name":  "game_saved_to_slot",
+                       "value":  "已存档到槽 %d"
+                   },
+                   {
+                       "name":  "game_screen_and_display",
+                       "value":  "屏幕与画面"
+                   },
+                   {
+                       "name":  "game_screen_size",
+                       "value":  "画面大小"
+                   },
+                   {
+                       "name":  "game_select",
+                       "value":  "选择"
+                   },
+                   {
+                       "name":  "game_settings",
+                       "value":  "设置"
+                   },
+                   {
+                       "name":  "game_slot_deleted",
+                       "value":  "已删除槽 %d 存档"
+                   },
+                   {
+                       "name":  "game_slot_empty",
+                       "value":  "空槽位"
+                   },
+                   {
+                       "name":  "game_slot_n",
+                       "value":  "槽 %d"
+                   },
+                   {
+                       "name":  "game_start",
+                       "value":  "开始"
+                   },
+                   {
+                       "name":  "game_starting",
+                       "value":  "正在启动…"
+                   },
+                   {
+                       "name":  "game_stick_direction",
+                       "value":  "摇杆控制方向"
+                   },
+                   {
+                       "name":  "game_switched_landscape",
+                       "value":  "已切换为横屏"
+                   },
+                   {
+                       "name":  "game_switched_portrait",
+                       "value":  "已切换为竖屏"
+                   },
+                   {
+                       "name":  "gametab_cancel",
+                       "value":  "取消"
+                   },
+                   {
+                       "name":  "gametab_delete",
+                       "value":  "删除"
+                   },
+                   {
+                       "name":  "gametab_delete_count",
+                       "value":  "删除 %d"
+                   },
+                   {
+                       "name":  "gametab_delete_game_title",
+                       "value":  "删除游戏"
+                   },
+                   {
+                       "name":  "gametab_delete_selected_message",
+                       "value":  "确定删除选中的 %d 个游戏吗？\n游戏文件、存档与设置将一并删除，不可恢复。"
+                   },
+                   {
+                       "name":  "gametab_deselect_all",
+                       "value":  "取消全选"
+                   },
+                   {
+                       "name":  "gametab_empty_category",
+                       "value":  "该分类下暂无游戏"
+                   },
+                   {
+                       "name":  "gametab_empty_hint",
+                       "value":  "点击右上角「+」图标，从手机存储中导入游戏"
+                   },
+                   {
+                       "name":  "gametab_select_all",
+                       "value":  "全选"
+                   },
+                   {
+                       "name":  "gametab_select_first",
+                       "value":  "请先勾选要删除的游戏"
+                   },
+                   {
+                       "name":  "gametab_selected_count",
+                       "value":  "已选 %d 项"
+                   },
+                   {
+                       "name":  "gametab_title",
+                       "value":  "游戏"
+                   },
+                   {
+                       "name":  "index_cancel",
+                       "value":  "取消"
+                   },
+                   {
+                       "name":  "index_cannot_extract",
+                       "value":  "无法提取：%s\n（损坏、非 zip 格式或内无可用 ROM）"
+                   },
+                   {
+                       "name":  "index_cannot_import",
+                       "value":  "无法导入：%s"
+                   },
+                   {
+                       "name":  "index_delete",
+                       "value":  "删除"
+                   },
+                   {
+                       "name":  "index_delete_failed",
+                       "value":  "删除失败：%s"
+                   },
+                   {
+                       "name":  "index_delete_game_message",
+                       "value":  "确定删除「%s」吗？\n游戏文件、存档与设置将一并删除，不可恢复。"
+                   },
+                   {
+                       "name":  "index_delete_game_title",
+                       "value":  "删除游戏"
+                   },
+                   {
+                       "name":  "index_deleted",
+                       "value":  "已删除"
+                   },
+                   {
+                       "name":  "index_deleted_games",
+                       "value":  "已删除 %d 个游戏"
+                   },
+                   {
+                       "name":  "index_favorited",
+                       "value":  "已收藏"
+                   },
+                   {
+                       "name":  "index_files_more",
+                       "value":  "%1$s 等 %2$d 个文件"
+                   },
+                   {
+                       "name":  "index_free_limit_message",
+                       "value":  "免费版最多导入 %1$d 个游戏，本次其余 %2$d 个文件未导入。\n\n升级终身会员后不限数量导入。"
+                   },
+                   {
+                       "name":  "index_free_limit_title",
+                       "value":  "已达到免费版上限"
+                   },
+                   {
+                       "name":  "index_got_it",
+                       "value":  "知道了"
+                   },
+                   {
+                       "name":  "index_import_failed",
+                       "value":  "导入失败：%s"
+                   },
+                    {
+                        "name":  "index_imported_count",
+                        "value":  "已导入 %d 个 ROM"
+                    },
+                      {
+                          "name":  "index_importing_title",
+                          "value":  "游戏导入中"
+                      },
+                      {
+                          "name":  "index_import_slow_hint",
+                          "value":  "应用在后台运行或锁屏时导入速度可能变慢"
+                      },
+                     {
+                         "name":  "index_romset_confirm_import",
+                         "value":  "仍要导入"
+                     },
+                     {
+                         "name":  "index_romset_incomplete_hint",
+                         "value":  "该 romset 可能无法正常运行，仍要导入吗？"
+                     },
+                     {
+                         "name":  "index_romset_incomplete_title",
+                         "value":  "ROM 文件不完整"
+                     },
+                     {
+                         "name":  "index_romset_mismatch",
+                         "value":  "文件校验不符：%s"
+                     },
+                     {
+                         "name":  "index_romset_missing",
+                         "value":  "缺少必需 ROM：%s"
+                     },
+                    {
+                        "name":  "index_menu_import",
+                        "value":  "导入游戏"
+                    },
+                    {
+                        "name":  "index_menu_toggle_display",
+                        "value":  "切换布局"
+                    },
+                    {
+                        "name":  "index_name_separator",
+                       "value":  "、"
+                   },
+                   {
+                       "name":  "index_supported_formats",
+                       "value":  "支持的格式：\n%s"
+                   },
+                   {
+                       "name":  "index_tab_favorites",
+                       "value":  "收藏"
+                   },
+                   {
+                       "name":  "index_tab_game",
+                       "value":  "游戏"
+                   },
+                   {
+                       "name":  "index_tab_mine",
+                       "value":  "我的"
+                   },
+                   {
+                       "name":  "index_unfavorited",
+                       "value":  "已取消收藏"
+                   },
+                   {
+                       "name":  "index_unsupported_format_title",
+                       "value":  "不支持的文件格式"
+                   },
+                   {
+                       "name":  "lang_en_desc",
+                       "value":  "使用英文显示界面"
+                   },
+                   {
+                       "name":  "lang_hint",
+                       "value":  "选择应用显示语言，切换后立即生效。"
+                   },
+                   {
+                       "name":  "lang_title",
+                       "value":  "语言"
+                   },
+                   {
+                       "name":  "lang_system",
+                       "value":  "跟随系统"
+                   },
+                   {
+                       "name":  "lang_system_desc",
+                       "value":  "使用系统语言设置，由系统决定界面语言"
+                   },
+                   {
+                       "name":  "lang_zh_hans_desc",
+                       "value":  "使用简体中文显示界面"
+                   },
+                   {
+                       "name":  "lang_zh_hant_desc",
+                       "value":  "使用繁体中文显示界面"
+                   },
+                   {
+                       "name":  "membersheet_benefit_1_desc",
+                       "value":  "免费版最多导入 3 个游戏，会员解除数量限制"
+                   },
+                   {
+                       "name":  "membersheet_benefit_1_title",
+                       "value":  "不限数量导入游戏"
+                   },
+                   {
+                       "name":  "membersheet_benefit_2_desc",
+                       "value":  "权益与华为账号绑定，登录同一账号的设备均可使用"
+                   },
+                   {
+                       "name":  "membersheet_benefit_2_title",
+                       "value":  "不限设备使用"
+                   },
+                   {
+                       "name":  "membersheet_benefit_3_desc",
+                       "value":  "后续版本升级带来的更多会员功能，免费自动解锁，无需再次付费"
+                   },
+                   {
+                       "name":  "membersheet_benefit_3_title",
+                       "value":  "持续解锁新功能"
+                   },
+                   {
+                       "name":  "membersheet_benefit_4_desc",
+                       "value":  "终身权益，卸载重装或更换设备后可随时恢复"
+                   },
+                   {
+                       "name":  "membersheet_benefit_4_title",
+                       "value":  "一次购买，永久有效"
+                   },
+                   {
+                       "name":  "membersheet_got_it",
+                       "value":  "知道了"
+                   },
+                   {
+                       "name":  "membersheet_purchase_failed",
+                       "value":  "购买失败：%s"
+                   },
+                   {
+                       "name":  "membersheet_purchasing",
+                       "value":  "正在唤起收银台…"
+                   },
+                   {
+                       "name":  "membersheet_restore_empty",
+                       "value":  "未找到已购买的会员"
+                   },
+                   {
+                       "name":  "membersheet_restore_entry",
+                       "value":  "恢复已购买的会员"
+                   },
+                   {
+                       "name":  "membersheet_restore_failed",
+                       "value":  "恢复失败：%s"
+                   },
+                   {
+                       "name":  "membersheet_restoring",
+                       "value":  "正在恢复…"
+                   },
+                   {
+                       "name":  "membersheet_subtitle",
+                       "value":  "一次购买，终身有效，解锁全部会员权益"
+                   },
+                   {
+                       "name":  "membersheet_title",
+                       "value":  "终身会员"
+                   },
+                   {
+                       "name":  "membersheet_unlock_button",
+                       "value":  "立即解锁  %s"
+                   },
+                   {
+                       "name":  "membersheet_unlocked",
+                       "value":  "终身会员已解锁"
+                   },
+                    {
+                        "name":  "mine_about",
+                        "value":  "关于"
+                    },
+                    {
+                        "name":  "mine_join_qq_group",
+                        "value":  "加入QQ群"
+                    },
+                    {
+                        "name":  "mine_qq_group_copied",
+                        "value":  "未检测到QQ，群号已复制"
+                    },
+                   {
+                       "name":  "mine_game_count",
+                       "value":  "%d 个游戏 · %s"
+                   },
+                   {
+                       "name":  "mine_game_library",
+                       "value":  "游戏库"
+                   },
+                   {
+                       "name":  "mine_got_it",
+                       "value":  "知道了"
+                   },
+                   {
+                        "name":  "mine_guest",
+                        "value":  "游客"
+                    },
+                    {
+                        "name":  "mine_change_avatar_hint",
+                        "value":  "点击头像可更换"
+                    },
+                   {
+                       "name":  "mine_language",
+                       "value":  "语言"
+                   },
+                   {
+                       "name":  "mine_pad_layout",
+                       "value":  "按键布局"
+                   },
+                   {
+                       "name":  "mine_pad_layout_desc",
+                       "value":  "调整横屏与竖屏下按键位置，对全部游戏生效"
+                   },
+                   {
+                       "name":  "mine_psp_settings",
+                       "value":  "PSP 游戏设置"
+                   },
+                   {
+                       "name":  "mine_psp_settings_desc",
+                       "value":  "渲染倍率、跳帧与纹理过滤，仅 PSP 游戏生效"
+                   },
+                   {
+                       "name":  "mine_screen_filter",
+                       "value":  "画面滤镜"
+                   },
+                   {
+                       "name":  "mine_screen_filter_desc",
+                       "value":  "扫描线、CRT、点阵等复古画面效果，全部游戏生效"
+                   },
+                   {
+                       "name":  "mine_settings",
+                       "value":  "设置"
+                   },
+                   {
+                       "name":  "mine_settings_desc",
+                       "value":  "震动反馈、主题、封面下载、帧率与滤镜"
+                   },
+                   {
+                       "name":  "mine_supported_formats",
+                       "value":  "支持的格式"
+                   },
+                   {
+                       "name":  "mine_theme",
+                       "value":  "主题"
+                   },
+                   {
+                       "name":  "mine_theme_desc",
+                       "value":  "跟随系统、深色或浅色主题"
+                   },
+                   {
+                       "name":  "mine_title",
+                       "value":  "我的"
+                   },
+                   {
+                       "name":  "mine_view",
+                       "value":  "查看"
+                   },
+                   {
+                       "name":  "pad_button_select",
+                       "value":  "选择"
+                   },
+                   {
+                       "name":  "pad_button_start",
+                       "value":  "开始"
+                   },
+                   {
+                       "name":  "pad_game_screen",
+                       "value":  "游戏画面"
+                   },
+                   {
+                       "name":  "pad_group_edit",
+                       "value":  "整组调整"
+                   },
+                   {
+                       "name":  "pad_hint",
+                       "value":  "预览按真实屏幕等比缩放，与游戏内布局一致。拖动按键调整位置，横屏与竖屏各自独立，对全部游戏全局生效（自动保存）。"
+                   },
+                   {
+                       "name":  "pad_landscape",
+                       "value":  "横屏布局"
+                   },
+                   {
+                       "name":  "pad_portrait",
+                       "value":  "竖屏布局"
+                   },
+                   {
+                       "name":  "pad_reset_button",
+                       "value":  "重置当前布局"
+                   },
+                   {
+                       "name":  "pad_reset_landscape_toast",
+                       "value":  "已重置横屏布局"
+                   },
+                   {
+                       "name":  "pad_reset_portrait_toast",
+                       "value":  "已重置竖屏布局"
+                   },
+                   {
+                       "name":  "pad_saved_toast",
+                       "value":  "布局已保存（全局生效）"
+                   },
+                   {
+                       "name":  "pad_title",
+                       "value":  "按键布局"
+                   },
+                   {
+                       "name":  "privacy_title",
+                       "value":  "隐私政策"
+                   },
+                   {
+                       "name":  "psp_current_values",
+                       "value":  "当前取值：倍率 %s · 跳帧 %d · 过滤 %s"
+                   },
+                   {
+                       "name":  "psp_frameskip",
+                       "value":  "跳帧"
+                   },
+                   {
+                       "name":  "psp_frameskip_1",
+                       "value":  "跳 1 帧"
+                   },
+                   {
+                       "name":  "psp_frameskip_1_desc",
+                       "value":  "速度不足时轻度提速"
+                   },
+                   {
+                       "name":  "psp_frameskip_2",
+                       "value":  "跳 2 帧"
+                   },
+                   {
+                       "name":  "psp_frameskip_2_desc",
+                       "value":  "提速明显，流畅度下降"
+                   },
+                   {
+                       "name":  "psp_frameskip_3",
+                       "value":  "跳 3 帧"
+                   },
+                   {
+                       "name":  "psp_frameskip_3_desc",
+                       "value":  "应急保速度，画面明显不连贯"
+                   },
+                   {
+                       "name":  "psp_frameskip_note",
+                       "value":  "游戏速度不足时跳过部分帧的渲染换取速度，牺牲画面流畅度。"
+                   },
+                   {
+                       "name":  "psp_frameskip_off",
+                       "value":  "关闭"
+                   },
+                   {
+                       "name":  "psp_frameskip_off_desc",
+                       "value":  "每帧都渲染，画面最流畅"
+                   },
+                    {
+                        "name":  "psp_hint",
+                        "value":  "以下设置仅对 PSP 游戏生效（PPSSPP 核心），启动游戏时应用。"
+                    },
+                    {
+                        "name":  "psp_inflight",
+                        "value":  "在飞渲染帧数"
+                    },
+                    {
+                        "name":  "psp_inflight_nobuffer",
+                        "value":  "不缓冲"
+                    },
+                    {
+                        "name":  "psp_inflight_nobuffer_desc",
+                        "value":  "渲染完立即呈现，延迟最低（默认）"
+                    },
+                    {
+                        "name":  "psp_inflight_note",
+                        "value":  "GPU 同时在手的渲染帧数，影响吞吐与延迟。增大可能引起音频积压，仅供高级用户调整。"
+                    },
+                    {
+                        "name":  "psp_inflight_upto1",
+                        "value":  "至多 1 帧"
+                    },
+                    {
+                        "name":  "psp_inflight_upto1_desc",
+                        "value":  "允许缓冲 1 帧，吞吐更平稳"
+                    },
+                    {
+                        "name":  "psp_inflight_upto2",
+                        "value":  "至多 2 帧"
+                    },
+                    {
+                        "name":  "psp_inflight_upto2_desc",
+                        "value":  "吞吐最高，延迟与音频积压风险最大"
+                    },
+                    {
+                        "name":  "psp_msaa",
+                        "value":  "抗锯齿 (MSAA)"
+                    },
+                    {
+                        "name":  "psp_msaa_2x",
+                        "value":  "2 倍"
+                    },
+                    {
+                        "name":  "psp_msaa_2x_desc",
+                        "value":  "轻度平滑画面锯齿"
+                    },
+                    {
+                        "name":  "psp_msaa_4x",
+                        "value":  "4 倍"
+                    },
+                    {
+                        "name":  "psp_msaa_4x_desc",
+                        "value":  "锯齿明显改善，性能开销中等"
+                    },
+                    {
+                        "name":  "psp_msaa_8x",
+                        "value":  "8 倍"
+                    },
+                    {
+                        "name":  "psp_msaa_8x_desc",
+                        "value":  "画面最平滑，性能开销最大"
+                    },
+                    {
+                        "name":  "psp_msaa_note",
+                        "value":  "多重采样抗锯齿，仅 Vulkan 后端生效，重启游戏后应用。"
+                    },
+                    {
+                        "name":  "psp_msaa_off",
+                        "value":  "关闭"
+                    },
+                    {
+                        "name":  "psp_msaa_off_desc",
+                        "value":  "不启用，性能最好（默认）"
+                    },
+                    {
+                        "name":  "psp_res_1x_desc",
+                       "value":  "PSP 原生分辨率，性能最好"
+                   },
+                   {
+                       "name":  "psp_res_2x_desc",
+                       "value":  "画质与性能的平衡点（推荐）"
+                   },
+                   {
+                       "name":  "psp_res_3x_desc",
+                       "value":  "更细腻，部分游戏可能掉帧"
+                   },
+                   {
+                       "name":  "psp_res_4x_desc",
+                       "value":  "最清晰，对 GPU 要求最高"
+                   },
+                   {
+                       "name":  "psp_res_note",
+                       "value":  "以更高内部分辨率渲染 3D 画面再缩放显示，倍率越高画面越细腻。"
+                   },
+                   {
+                       "name":  "psp_resolution",
+                       "value":  "渲染倍率"
+                   },
+                   {
+                       "name":  "psp_texture_auto",
+                       "value":  "自动"
+                   },
+                   {
+                       "name":  "psp_texture_auto_desc",
+                       "value":  "按游戏原始设定，最还原（推荐）"
+                   },
+                   {
+                       "name":  "psp_texture_filtering",
+                       "value":  "纹理过滤"
+                   },
+                   {
+                       "name":  "psp_texture_linear",
+                       "value":  "线性"
+                   },
+                   {
+                       "name":  "psp_texture_linear_desc",
+                       "value":  "贴图平滑，整体略发糊"
+                   },
+                   {
+                       "name":  "psp_texture_nearest",
+                       "value":  "近邻"
+                   },
+                   {
+                       "name":  "psp_texture_nearest_desc",
+                       "value":  "像素边缘锐利，复古像素风"
+                   },
+                    {
+                        "name":  "psp_texture_note",
+                        "value":  "3D 贴图缩放显示时的采样方式，影响贴图观感。"
+                    },
+                    {
+                        "name":  "psp_texture_shader",
+                        "value":  "纹理着色器"
+                    },
+                    {
+                        "name":  "psp_texture_shader_2xbrz",
+                        "value":  "2xBRZ"
+                    },
+                    {
+                        "name":  "psp_texture_shader_2xbrz_desc",
+                        "value":  "轻度锐化放大，开销小"
+                    },
+                    {
+                        "name":  "psp_texture_shader_4xbrz",
+                        "value":  "4xBRZ"
+                    },
+                    {
+                        "name":  "psp_texture_shader_4xbrz_desc",
+                        "value":  "锐化放大更明显，开销中等"
+                    },
+                    {
+                        "name":  "psp_texture_shader_mmpx",
+                        "value":  "MMPX"
+                    },
+                    {
+                        "name":  "psp_texture_shader_mmpx_desc",
+                        "value":  "像素风专用锐化，保留像素边缘"
+                    },
+                    {
+                        "name":  "psp_texture_shader_note",
+                        "value":  "GPU 侧纹理锐化缩放，仅 Vulkan 后端生效，优先于纹理缩放类型。"
+                    },
+                    {
+                        "name":  "psp_texture_shader_off",
+                        "value":  "关闭"
+                    },
+                    {
+                        "name":  "psp_texture_shader_off_desc",
+                        "value":  "不处理，性能最好（默认）"
+                    },
+                    {
+                        "name":  "psp_title",
+                       "value":  "PSP 游戏设置"
+                   },
+                   {
+                       "name":  "romcard_cover_generate_failed",
+                       "value":  "封面生成失败，请稍后重试"
+                   },
+                   {
+                       "name":  "romcard_cover_generated",
+                       "value":  "封面已生成"
+                   },
+                   {
+                       "name":  "romcard_cover_save_failed",
+                       "value":  "封面保存失败：%s"
+                   },
+                   {
+                       "name":  "romcard_cover_updated",
+                       "value":  "封面已更新"
+                   },
+                   {
+                       "name":  "romcard_custom_cover",
+                       "value":  "自定义封面"
+                   },
+                   {
+                       "name":  "romcard_delete",
+                       "value":  "删除"
+                   },
+                   {
+                       "name":  "romcard_fetching_cover",
+                       "value":  "正在获取封面…"
+                   },
+                   {
+                       "name":  "romcard_frame_cover",
+                       "value":  "用游戏画面生成封面"
+                   },
+                   {
+                       "name":  "romcard_generating_cover",
+                       "value":  "正在生成封面…"
+                   },
+                   {
+                       "name":  "romcard_multi_delete",
+                       "value":  "多选删除"
+                   },
+                   {
+                       "name":  "romcard_network_error",
+                       "value":  "网络异常，请检查网络后重试"
+                   },
+                   {
+                       "name":  "romcard_no_cover",
+                       "value":  "线上库暂无该游戏封面，可长按选择「自定义封面」"
+                   },
+                   {
+                       "name":  "romcard_refetch_cover",
+                       "value":  "重新获取封面"
+                   },
+                   {
+                       "name":  "romcard_switch_off",
+                       "value":  "「联网获取游戏封面」开关已关闭，可在设置页开启"
+                   },
+                   {
+                       "name":  "romrow_cover_generate_failed",
+                       "value":  "封面生成失败，请稍后重试"
+                   },
+                   {
+                       "name":  "romrow_cover_generated",
+                       "value":  "封面已生成"
+                   },
+                   {
+                       "name":  "romrow_cover_save_failed",
+                       "value":  "封面保存失败：%s"
+                   },
+                   {
+                       "name":  "romrow_cover_updated",
+                       "value":  "封面已更新"
+                   },
+                   {
+                       "name":  "romrow_custom_cover",
+                       "value":  "自定义封面"
+                   },
+                   {
+                       "name":  "romrow_delete",
+                       "value":  "删除"
+                   },
+                   {
+                       "name":  "romrow_fetching_cover",
+                       "value":  "正在获取封面…"
+                   },
+                   {
+                       "name":  "romrow_frame_cover",
+                       "value":  "用游戏画面生成封面"
+                   },
+                   {
+                       "name":  "romrow_generating_cover",
+                       "value":  "正在生成封面…"
+                   },
+                   {
+                       "name":  "romrow_multi_delete",
+                       "value":  "多选删除"
+                   },
+                   {
+                       "name":  "romrow_network_error",
+                       "value":  "网络异常，请检查网络后重试"
+                   },
+                   {
+                       "name":  "romrow_no_cover",
+                       "value":  "线上库暂无该游戏封面，可长按选择「自定义封面」"
+                   },
+                   {
+                       "name":  "romrow_refetch_cover",
+                       "value":  "重新获取封面"
+                   },
+                   {
+                       "name":  "romrow_switch_off",
+                       "value":  "「联网获取游戏封面」开关已关闭，可在设置页开启"
+                   },
+                   {
+                       "name":  "settings_fetch_artwork",
+                       "value":  "联网获取游戏封面"
+                   },
+                   {
+                       "name":  "settings_fetch_artwork_desc",
+                       "value":  "从开源社区数据库下载封面，仅本机缓存显示"
+                   },
+                   {
+                       "name":  "settings_show_fps",
+                       "value":  "游戏帧率显示"
+                   },
+                   {
+                       "name":  "settings_show_fps_desc",
+                       "value":  "在游戏界面显示运行帧率，全局生效"
+                   },
+                   {
+                       "name":  "settings_title",
+                       "value":  "设置"
+                   },
+                   {
+                       "name":  "settings_vibration",
+                       "value":  "按键震动反馈"
+                   },
+                   {
+                       "name":  "settings_vibration_desc",
+                       "value":  "游戏内虚拟手柄按键按下时震动"
+                   },
+                   {
+                       "name":  "settings_vibration_high",
+                       "value":  "高"
+                   },
+                   {
+                       "name":  "settings_vibration_low",
+                       "value":  "低"
+                   },
+                   {
+                       "name":  "settings_vibration_mid",
+                       "value":  "中"
+                   },
+                   {
+                       "name":  "theme_hint",
+                       "value":  "选择应用主题，切换后立即生效。"
+                   },
+                   {
+                       "name":  "theme_mode_auto",
+                       "value":  "跟随系统"
+                   },
+                   {
+                       "name":  "theme_mode_auto_desc",
+                       "value":  "随系统深浅色自动切换"
+                   },
+                   {
+                       "name":  "theme_mode_dark",
+                       "value":  "深色模式"
+                   },
+                   {
+                       "name":  "theme_mode_dark_desc",
+                       "value":  "强制使用深色主题，夜间更护眼"
+                   },
+                   {
+                       "name":  "theme_mode_light",
+                       "value":  "浅色模式"
+                   },
+                   {
+                       "name":  "theme_mode_light_desc",
+                       "value":  "强制使用浅色主题，日间更清晰"
+                   },
+                   {
+                       "name":  "theme_page_title",
+                       "value":  "主题设置"
+                   }
+               ]
+}

@@ -2,7 +2,8 @@
  * pages/PadLayout.ets —— 按键布局页（Navigation 子页，路由表 name=PadLayout）
  * 职责：全局调整虚拟手柄按键在横屏/竖屏两种界面下的位置布局，
  *      结果写入应用级设置（app_settings.json）的 padOffsetsLandscape/padOffsetsPortrait，
- *      对全部游戏生效；游戏内「编辑按键位置」的修改也会同步到这里（同一份数据）。
+ *      对所有「未在游戏内自定义过按键布局」的游戏生效；游戏内「编辑按键位置」
+ *      实际拖动过的游戏会标记 padCustomized，此后使用该游戏自己的布局，不再跟随全局。
  * 交互：横屏/竖屏各一个预览区 —— 按设备真实屏幕等比缩放（所见即游戏内布局比例），
  *      含「游戏画面」示意区；拖动预览中的方向键/摇杆、开始/选择、A/B/X/Y 调整位置，
  *      支持整组/单独两种调整模式；拖动结束自动保存，另有「重置当前布局」一键归位。
@@ -13,6 +14,7 @@
 import { display } from '@kit.ArkUI';
 import { PadOffsets, defaultPadOffsets } from '../common/GameUtil';
 import { loadAppSettings, saveAppSettings } from '../common/AppSettingsUtil';
+import { applyStatusBarColor } from '../common/StatusBarUtil';
 
 /** 布局基准常量（与 Game.ets 保持一致，padScale=1） */
 const PAD_EDGE: number = 15; // 方向键/ABXY 组贴屏幕左右边缘的边距
@@ -21,6 +23,9 @@ const PAD_LAYER_BOTTOM_GAP: number = 18; // 横屏手柄层距屏幕底部
 const PORTRAIT_VIDEO_TOP: number = 100; // 竖屏画面区距顶部
 const PORTRAIT_START_GAP: number = 50; // 竖屏开始/选择区距画面区底部
 const ABXY_INNER: number = 160 / 3; // ABXY 菱形内偏移
+
+/** 按压反馈时长（行背景高亮，文字不变色不位移，避免闪烁/跳动） */
+const PRESSED_DURATION = 100;
 
 /** PadEditGeom —— 编辑态按键元素几何（真实屏幕坐标系）：默认基准中心 / 半宽半高 / 当前偏移 */
 interface PadEditGeom {
@@ -57,6 +62,8 @@ struct PadLayoutPage {
   /** 预览区实际尺寸（vp = 真实尺寸 × scaleK） */
   @Local previewW: number = 328;
   @Local previewH: number = 184;
+  /** 当前按压的行 key（'' 无按压；驱动行高亮反馈） */
+  @Local pressedKey: string = '';
   /** 设备真实屏幕长/短边（vp） */
   private realLongSide: number = 780;
   private realShortSide: number = 360;
@@ -159,7 +166,9 @@ struct PadLayoutPage {
   }
 
   /** 按可用区域与当前方向重算预览尺寸：预览 = 真实屏幕等比缩放（scaleK），
-   *  保证预览中按键间距比例与游戏内完全一致（所见即所得） */
+   *  保证预览中按键间距比例与游戏内完全一致（所见即所得）。
+   *  横屏模型整体旋转 90° 竖着摆放（参考竖屏布局的样子，充分利用竖长预览区）：
+   *  旋转后视觉宽 = realH×k、视觉高 = realW×k，按此适配可用区域 */
   private recalcPreviewSize(): void {
     if (this.isPortraitPreview()) {
       this.realW = this.realShortSide;
@@ -168,7 +177,9 @@ struct PadLayoutPage {
       this.realW = this.realLongSide;
       this.realH = this.realShortSide;
     }
-    let k = Math.min(this.availW / this.realW, this.availH / this.realH);
+    let k = this.isPortraitPreview()
+      ? Math.min(this.availW / this.realW, this.availH / this.realH)
+      : Math.min(this.availW / this.realH, this.availH / this.realW);
     if (k <= 0 || Number.isNaN(k)) {
       k = 0.4;
     }
@@ -409,8 +420,14 @@ struct PadLayoutPage {
     return false;
   }
 
+  /** 模型整体旋转角：横屏模型旋转 90° 竖着摆放（参考竖屏布局样子），竖屏不旋转 */
+  private previewAngle(): number {
+    return this.isPortraitPreview() ? 0 : 90;
+  }
+
   /** 编辑态触摸：按下记录屏幕坐标并置顶被拖元素，移动按位移增量（÷scaleK 还原为真实偏移）
-   *  更新偏移，抬起恢复层级并保存 */
+   *  更新偏移，抬起恢复层级并保存；横屏模型整体旋转 90° 竖放，屏幕位移先映射回模型坐标
+   *  （模型 +x → 屏幕 +y，模型 +y → 屏幕 -x，即 model dx = dy、model dy = -dx） */
   private handleEditTouch(event: TouchEvent, group: number): void {
     if (event.touches.length === 0) {
       return;
@@ -426,15 +443,21 @@ struct PadLayoutPage {
       this.editDragGroup = -1;
       if (this.hasPendingSave) {
         this.persistLayout();
-        this.getUIContext().getPromptAction().showToast({ message: '布局已保存（全局生效）' });
+        this.getUIContext().getPromptAction().showToast({ message: $r('app.string.pad_saved_toast') });
       }
       return;
     }
     if (event.type !== TouchType.Move) {
       return;
     }
-    const dx = (touch.screenX - this.lastEditX) / this.scaleK;
-    const dy = (touch.screenY - this.lastEditY) / this.scaleK;
+    let dx = (touch.screenX - this.lastEditX) / this.scaleK;
+    let dy = (touch.screenY - this.lastEditY) / this.scaleK;
+    if (!this.isPortraitPreview()) {
+      // 横屏模型竖放：把屏幕位移映射回模型坐标系
+      const mapped = dy;
+      dy = -dx;
+      dx = mapped;
+    }
     this.lastEditX = touch.screenX;
     this.lastEditY = touch.screenY;
     this.applyEditDelta(group, dx, dy);
@@ -466,7 +489,8 @@ struct PadLayoutPage {
     this.applyActiveOffsetsToState();
     this.persistLayout();
     this.getUIContext().getPromptAction().showToast({
-      message: this.isPortraitPreview() ? '已重置竖屏布局' : '已重置横屏布局',
+      message: this.isPortraitPreview() ? $r('app.string.pad_reset_portrait_toast')
+        : $r('app.string.pad_reset_landscape_toast'),
     });
   }
 
@@ -480,11 +504,20 @@ struct PadLayoutPage {
     this.hasPendingSave = false;
   }
 
+  /** 按压反馈：Down 记录按下行（行高亮），Up/Cancel 释放 */
+  private pressFeedback(event: TouchEvent, key: string): void {
+    if (event.type === TouchType.Down) {
+      this.pressedKey = key;
+    } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
+      this.pressedKey = '';
+    }
+  }
+
   build() {
     NavDestination() {
       Column() {
         // ---------- 说明 ----------
-        Text('预览按真实屏幕等比缩放，与游戏内布局一致。拖动按键调整位置，横屏与竖屏各自独立，对全部游戏全局生效（自动保存）。')
+        Text($r('app.string.pad_hint'))
           .fontSize(12)
           .fontColor($r('app.color.text_secondary'))
           .width('100%')
@@ -492,7 +525,7 @@ struct PadLayoutPage {
 
         // ---------- 方向切换（横屏布局 / 竖屏布局） ----------
         Row({ space: 8 }) {
-          Text('横屏布局')
+          Text($r('app.string.pad_landscape'))
             .fontSize(13)
             .fontWeight(FontWeight.Medium)
             .fontColor(this.activeOrientation === 'landscape' ? Color.White : $r('app.color.text_secondary'))
@@ -500,10 +533,15 @@ struct PadLayoutPage {
             .borderRadius(18)
             .backgroundColor(this.activeOrientation === 'landscape'
               ? $r('app.color.accent_primary') : $r('app.color.divider_color'))
+            .scale({ x: this.pressedKey === 'tabLandscape' ? 0.95 : 1, y: this.pressedKey === 'tabLandscape' ? 0.95 : 1 })
+            .animation({ duration: PRESSED_DURATION, curve: Curve.FastOutSlowIn })
+            .onTouch((event: TouchEvent) => {
+              this.pressFeedback(event, 'tabLandscape');
+            })
             .onClick(() => {
               this.switchOrientation('landscape');
             })
-          Text('竖屏布局')
+          Text($r('app.string.pad_portrait'))
             .fontSize(13)
             .fontWeight(FontWeight.Medium)
             .fontColor(this.activeOrientation === 'portrait' ? Color.White : $r('app.color.text_secondary'))
@@ -511,12 +549,17 @@ struct PadLayoutPage {
             .borderRadius(18)
             .backgroundColor(this.activeOrientation === 'portrait'
               ? $r('app.color.accent_primary') : $r('app.color.divider_color'))
+            .scale({ x: this.pressedKey === 'tabPortrait' ? 0.95 : 1, y: this.pressedKey === 'tabPortrait' ? 0.95 : 1 })
+            .animation({ duration: PRESSED_DURATION, curve: Curve.FastOutSlowIn })
+            .onTouch((event: TouchEvent) => {
+              this.pressFeedback(event, 'tabPortrait');
+            })
             .onClick(() => {
               this.switchOrientation('portrait');
             })
           Blank()
           Row({ space: 6 }) {
-            Text('整组调整')
+            Text($r('app.string.pad_group_edit'))
               .fontSize(12)
               .fontColor($r('app.color.text_secondary'))
             Toggle({ type: ToggleType.Switch, isOn: this.groupEditDrag })
@@ -535,7 +578,7 @@ struct PadLayoutPage {
             // 横屏：画面区示意（居中 4:3 框，手柄悬浮其上，与游戏页横屏一致）
             if (!this.isPortraitPreview()) {
               Column() {
-                Text('游戏画面')
+                Text($r('app.string.pad_game_screen'))
                   .fontSize(10)
                   .fontColor('rgba(255,255,255,0.35)')
               }
@@ -550,7 +593,7 @@ struct PadLayoutPage {
             // 竖屏：画面区示意（顶部 4:3 黑块）
             if (this.isPortraitPreview()) {
               Column() {
-                Text('游戏画面')
+                Text($r('app.string.pad_game_screen'))
                   .fontSize(10)
                   .fontColor('rgba(255,255,255,0.35)')
               }
@@ -584,7 +627,7 @@ struct PadLayoutPage {
 
             // —— 开始（胶囊形，可拖动） ——
             Stack() {
-              Text('开始')
+              Text($r('app.string.pad_button_start'))
                 .fontSize(9)
                 .fontColor(Color.White)
             }
@@ -603,7 +646,7 @@ struct PadLayoutPage {
 
             // —— 选择（胶囊形，可拖动） ——
             Stack() {
-              Text('选择')
+              Text($r('app.string.pad_button_select'))
                 .fontSize(9)
                 .fontColor(Color.White)
             }
@@ -702,6 +745,7 @@ struct PadLayoutPage {
           .borderRadius(16)
           .backgroundColor('#1C1C1E')
           .clip(true)
+          .rotate({ angle: this.previewAngle() }) // 横屏模型旋转 90° 竖着摆放（参考竖屏布局样子）
         }
         .width('100%')
         .layoutWeight(1)
@@ -713,7 +757,7 @@ struct PadLayoutPage {
         })
 
         // ---------- 操作：重置当前布局 ----------
-        Button('重置当前布局')
+        Button($r('app.string.pad_reset_button'))
           .fontSize(14)
           .width('100%')
           .height(40)
@@ -729,7 +773,11 @@ struct PadLayoutPage {
       .height('100%')
       .padding({ left: 16, right: 16, top: 12, bottom: 20 })
     }
-    .title('按键布局')
+    .title($r('app.string.pad_title'))
     .backgroundColor($r('app.color.page_background'))
+    // 进入时恢复不透明状态栏（与页面底色一致），避免继承沉浸页签的透明状态栏
+    .onShown(() => {
+      applyStatusBarColor(getContext(this));
+    })
   }
 }

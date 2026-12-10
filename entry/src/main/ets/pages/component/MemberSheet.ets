@@ -19,8 +19,8 @@ import { appendPayLog } from '../../common/PayLogUtil';
 
 /** MemberBenefitItem —— 单条会员权益 */
 interface MemberBenefitItem {
-  title: string;
-  desc: string;
+  title: ResourceStr;
+  desc: ResourceStr;
 }
 
 @ComponentV2
@@ -35,20 +35,20 @@ export struct MemberSheet {
   // 会员权益列表
   private benefits: MemberBenefitItem[] = [
     {
-      title: '不限数量导入游戏',
-      desc: '免费版最多导入 3 个游戏，会员解除数量限制',
+      title: $r('app.string.membersheet_benefit_1_title'),
+      desc: $r('app.string.membersheet_benefit_1_desc'),
     },
     {
-      title: '不限设备使用',
-      desc: '权益与华为账号绑定，登录同一账号的设备均可使用',
+      title: $r('app.string.membersheet_benefit_2_title'),
+      desc: $r('app.string.membersheet_benefit_2_desc'),
     },
     {
-      title: '持续解锁新功能',
-      desc: '后续版本升级带来的更多会员功能，免费自动解锁，无需再次付费',
+      title: $r('app.string.membersheet_benefit_3_title'),
+      desc: $r('app.string.membersheet_benefit_3_desc'),
     },
     {
-      title: '一次购买，永久有效',
-      desc: '终身权益，卸载重装或更换设备后可随时恢复',
+      title: $r('app.string.membersheet_benefit_4_title'),
+      desc: $r('app.string.membersheet_benefit_4_desc'),
     },
   ];
 
@@ -63,9 +63,9 @@ export struct MemberSheet {
     appendPayLog(getContext(this).filesDir, '会员权益已发放: 本地标记已写入');
     this.onPurchased();
     this.getUIContext().showAlertDialog({
-      message: '终身会员已解锁',
+      message: $r('app.string.membersheet_unlocked'),
       confirm: {
-        value: '知道了',
+        value: $r('app.string.membersheet_got_it'),
         action: () => {
         },
       },
@@ -85,7 +85,9 @@ export struct MemberSheet {
       }
     } catch (error) {
       const err = error as BusinessError;
-      this.getUIContext().getPromptAction().showToast({ message: `购买失败：${err.message}` });
+      this.getUIContext().getPromptAction().showToast({
+        message: $r('app.string.membersheet_purchase_failed', err.message),
+      });
     } finally {
       this.purchasing = false;
     }
@@ -102,11 +104,15 @@ export struct MemberSheet {
       if (restored) {
         this.grantMembership();
       } else {
-        this.getUIContext().getPromptAction().showToast({ message: '未找到已购买的会员' });
+        this.getUIContext().getPromptAction().showToast({
+          message: $r('app.string.membersheet_restore_empty'),
+        });
       }
     } catch (error) {
       const err = error as BusinessError;
-      this.getUIContext().getPromptAction().showToast({ message: `恢复失败：${err.message}` });
+      this.getUIContext().getPromptAction().showToast({
+        message: $r('app.string.membersheet_restore_failed', err.message),
+      });
     } finally {
       this.restoring = false;
     }
@@ -116,11 +122,11 @@ export struct MemberSheet {
     Column({ space: 16 }) {
       // 标题
       Column({ space: 6 }) {
-        Text('终身会员')
+        Text($r('app.string.membersheet_title'))
           .fontSize(22)
           .fontWeight(FontWeight.Bold)
           .fontColor($r('app.color.text_primary'))
-        Text('一次购买，终身有效，解锁全部会员权益')
+        Text($r('app.string.membersheet_subtitle'))
           .fontSize(14)
           .fontColor($r('app.color.text_secondary'))
       }
@@ -147,7 +153,7 @@ export struct MemberSheet {
           }
           .width('100%')
           .alignItems(VerticalAlign.Top)
-        }, (item: MemberBenefitItem) => item.title)
+        }, (item: MemberBenefitItem, index: number) => `benefit_${index}`)
       }
       .width('100%')
       .padding(16)
@@ -162,7 +168,8 @@ export struct MemberSheet {
         .fontColor($r('app.color.accent_primary'))
 
       // 立即解锁按钮
-      Button(this.purchasing ? '正在唤起收银台…' : `立即解锁  ${MEMBER_PRICE_DISPLAY}`, {
+      Button(this.purchasing ? $r('app.string.membersheet_purchasing')
+        : $r('app.string.membersheet_unlock_button', MEMBER_PRICE_DISPLAY), {
         type: ButtonType.Capsule,
       })
         .width('100%')
@@ -176,7 +183,8 @@ export struct MemberSheet {
         })
 
       // 恢复购买入口（重装/换机找回）
-      Text(this.restoring ? '正在恢复…' : '恢复已购买的会员')
+      Text(this.restoring ? $r('app.string.membersheet_restoring')
+        : $r('app.string.membersheet_restore_entry'))
         .fontSize(13)
         .fontColor($r('app.color.text_secondary'))
         .onClick(() => {

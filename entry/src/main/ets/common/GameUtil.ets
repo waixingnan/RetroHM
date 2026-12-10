@@ -62,7 +62,9 @@ export function defaultPadOffsets(): PadOffsets {
  * screenScale：画面大小缩放（0.6-1.5，1.0=适配）；
  * screenRatio：画面比例（'fit' 等比适配 / '43' 4:3 / '169' 16:9 / 'stretch' 拉伸铺满）；
  * showFps：本游戏帧率显示（仅影响本游戏，不影响其它游戏与全局开关）；
- * offsetsPortrait / offsetsLandscape：竖屏与横屏各自的按键位置偏移（互不影响）。
+ * offsetsPortrait / offsetsLandscape：竖屏与横屏各自的按键位置偏移（互不影响）；
+ * padCustomized：本游戏是否在游戏内自定义过按键布局。未自定义时游戏页使用
+ * 应用级全局按键布局（PadLayout 页设置），自定义后使用本游戏自己的布局。
  */
 export interface GameSettingsData {
   showPad: boolean;
@@ -75,6 +77,7 @@ export interface GameSettingsData {
   screenScale: number;
   screenRatio: string;
   showFps: boolean;
+  padCustomized: boolean;
   offsetsPortrait: PadOffsets;
   offsetsLandscape: PadOffsets;
 }
@@ -110,6 +113,7 @@ interface GameSettingsRaw {
   padYDx?: number;
   padYDy?: number;
   // 新版横竖屏双份按键偏移
+  padCustomized?: boolean;
   offsetsPortrait?: PadOffsets;
   offsetsLandscape?: PadOffsets;
 }
@@ -208,6 +212,9 @@ function legacyPadOffsets(raw: GameSettingsRaw): PadOffsets {
   return out;
 }
 
+/** 即时存档槽位总数（slot 0-9 对应槽 1-10；原生侧按槽号拼存档路径，无数量限制） */
+export const SLOT_COUNT = 10;
+
 /** 默认游戏设置（autoLoadSlot 默认槽 1：退出自动存档、启动自动读档） */
 export function defaultGameSettings(): GameSettingsData {
   return {
@@ -221,6 +228,7 @@ export function defaultGameSettings(): GameSettingsData {
     screenScale: 1.0,
     screenRatio: 'fit',
     showFps: true,
+    padCustomized: false,
     offsetsPortrait: defaultPadOffsets(),
     offsetsLandscape: defaultPadOffsets(),
   };
@@ -265,6 +273,9 @@ export function loadGameSettings(filesDir: string, romName: string): GameSetting
     if (typeof raw.showFps === 'boolean') {
       result.showFps = raw.showFps;
     }
+    if (typeof raw.padCustomized === 'boolean') {
+      result.padCustomized = raw.padCustomized;
+    }
     // 新版：横竖屏双份按键偏移
     if (raw.offsetsPortrait !== undefined && raw.offsetsPortrait !== null) {
       sanitizePadOffsets(raw.offsetsPortrait, result.offsetsPortrait);
@@ -301,21 +312,23 @@ export function saveGameSettings(filesDir: string, romName: string, settings: Ga
 }
 
 /**
- * 删除 ROM 及其全部关联数据（电池存档、3 个即时存档槽、每游戏设置）。
+ * 删除 ROM 及其全部关联数据（电池存档、全部即时存档槽、每游戏设置、存档槽标签）。
  * 关联数据删除失败静默忽略；ROM 本体删除失败时抛错交由调用方提示。
  */
 export function deleteRomWithSaves(filesDir: string, romPath: string, romName: string): void {
   // 原生层 SRAM / 即时存档按去扩展名基名命名（saveBaseName），
-  // 每游戏设置按完整 ROM 文件名（含扩展名）命名
+  // 每游戏设置 / 存档槽标签按完整 ROM 文件名（含扩展名）命名
   const base = saveBaseName(romName);
   const related: string[] = [
     `${filesDir}/sram/${base}.srm`,
     `${filesDir}/settings/${romName}.json`,
-    `${filesDir}/states/${base}.slot0`,
-    `${filesDir}/states/${base}.slot1`,
-    `${filesDir}/states/${base}.slot2`,
+    `${filesDir}/slotLabels/${romName}.json`,
     `${filesDir}/thumbnails/${romName}.png`,
   ];
+  for (let slot = 0; slot < SLOT_COUNT; slot++) {
+    related.push(`${filesDir}/states/${base}.slot${slot}`);
+    related.push(`${filesDir}/states/${base}.slot${slot}.auto`);
+  }
   for (const path of related) {
     if (fs.accessSync(path)) {
       try {
@@ -328,6 +341,48 @@ export function deleteRomWithSaves(filesDir: string, romPath: string, romName: s
   fs.unlinkSync(romPath);
 }
 
+/**
+ * 读取某 ROM 的存档槽自定义标签（长度 SLOT_COUNT，空串表示未命名）。
+ * 文件缺失或损坏时返回全空标签数组。
+ */
+export function loadSlotLabels(filesDir: string, romName: string): string[] {
+  const result: string[] = new Array<string>(SLOT_COUNT).fill('');
+  try {
+    const path = `${filesDir}/slotLabels/${romName}.json`;
+    if (!fs.accessSync(path)) {
+      return result;
+    }
+    const raw = JSON.parse(fs.readTextSync(path)) as string[];
+    if (!Array.isArray(raw)) {
+      return result;
+    }
+    for (let i = 0; i < raw.length && i < SLOT_COUNT; i++) {
+      if (typeof raw[i] === 'string') {
+        result[i] = raw[i];
+      }
+    }
+  } catch (error) {
+    // 解析失败时返回全空标签
+  }
+  return result;
+}
+
+/** 保存某 ROM 的存档槽自定义标签（长度 SLOT_COUNT 的字符串数组整体覆写） */
+export function saveSlotLabels(filesDir: string, romName: string, labels: string[]): void {
+  const dir = `${filesDir}/slotLabels`;
+  if (!fs.accessSync(dir)) {
+    fs.mkdirSync(dir, true);
+  }
+  const path = `${dir}/${romName}.json`;
+  const file = fs.openSync(path,
+    fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE | fs.OpenMode.TRUNC);
+  try {
+    fs.writeSync(file.fd, JSON.stringify(labels));
+  } finally {
+    fs.closeSync(file);
+  }
+}
+
 /** 核心标识 → 分类显示名（与首页页签一致） */
 export function coreLabelOf(coreId: string): string {
   switch (coreId) {
@@ -337,6 +392,10 @@ export function coreLabelOf(coreId: string): string {
       return 'FC/NES';
     case 'snes9x':
       return 'SFC/SNES';
+    case 'ppsspp':
+      return 'PSP';
+    case 'fbneo':
+      return 'ARCADE';
     default:
       return 'MD';
   }
@@ -350,7 +409,7 @@ export function extensionOf(name: string): string {
 
 /**
  * ROM 文件名去掉扩展名（与原生侧 BaseName 一致）。
- * 原生层的 SRAM / 即时存档按此命名：<基名>.srm、<基名>.slot0-2。
+ * 原生层的 SRAM / 即时存档按此命名：<基名>.srm、<基名>.slot0-9。
  */
 export function saveBaseName(romName: string): string {
   const dot = romName.lastIndexOf('.');

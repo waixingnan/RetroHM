@@ -13,10 +13,11 @@
  * limitations under the License.
  */
 
-import { AbilityConstant, ConfigurationConstant, UIAbility, Want } from '@kit.AbilityKit';
+import { AbilityConstant, ConfigurationConstant, Configuration, UIAbility, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
-import { loadAppSettings, applyThemeMode } from '../common/AppSettingsUtil';
+import { loadAppSettings, applyThemeMode, applyAppLanguage } from '../common/AppSettingsUtil';
+import { applyStatusBarColor } from '../common/StatusBarUtil';
 
 const DOMAIN = 0x0000;
 
@@ -40,14 +41,27 @@ export default class EntryAbility extends UIAbility {
 
     windowStage.loadContent('pages/Index', (err) => {
       if (err.code) {
-        hilog.error(DOMAIN, 'testTag', 'Failed to load the content. Cause: %{public}s', JSON.stringify(err));
+        hilog.error(DOMAIN, 'testTag', 'Failed to load the content. Cause: %{public}s', JSON.stringify(err.code));
         return;
       }
+      // 窗口保持系统默认布局（内容自动避让状态栏/导航条）：
+      // 普通子页面（NavDestination 系统标题栏）由此自动避让状态栏；
+      // 沉浸页面（Index/GameDetail）由 Hds 组件 ignoreLayoutSafeArea
+      // 组件级延伸到状态栏区域（配合透明状态栏），无需窗口级全屏。
+      // 游戏页（Game）进入时自行切换全屏布局并隐藏系统栏。
       // 页面加载完成后，按持久化设置恢复深浅色模式（setColorMode 须在页面加载后调用）
       const settings = loadAppSettings(this.context.filesDir);
       applyThemeMode(this.context.getApplicationContext(), settings.themeMode);
+      applyAppLanguage(settings.language);
+      // 状态栏内容色（时间/电量图标）与正文主色一致（需在主题模式应用后读取资源颜色）
+      applyStatusBarColor(this.context);
       hilog.info(DOMAIN, 'testTag', 'Succeeded in loading the content.');
     });
+  }
+
+  onConfigurationUpdate(newConfig: Configuration): void {
+    // 系统深浅色/语言等变化（主题为"跟随系统"时深浅色切换需重刷状态栏颜色）
+    applyStatusBarColor(this.context);
   }
 
   onWindowStageDestroy(): void {

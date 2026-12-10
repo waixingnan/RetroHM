@@ -1,7 +1,8 @@
 /*
  * pages/tab/FavoritesTab.ets —— 底部导航「收藏」页签
  * 职责：展示已收藏的 ROM 列表（按收藏名单过滤游戏库），
- * 支持长按菜单（自定义封面/删除）、星标取消收藏、点击进详情；空态展示收藏引导。
+ * 支持长按菜单（自定义封面/删除）、星标取消收藏、点击进详情；空态展示收藏引导；
+ * 沉浸布局：内容直达屏幕顶端，topInset 避让宿主悬浮标题栏，bottomInset 避让底部悬浮页签栏。
  */
 
 import { RomEntry } from '../../common/RomLibraryUtil';
@@ -14,6 +15,12 @@ export struct FavoritesTab {
   @Param romList: RomEntry[] = [];
   /** 收藏的 ROM 文件名列表 */
   @Param favoriteNames: string[] = [];
+  /** 列表滚动控制器（宿主创建并绑定给标题栏滚动联动） */
+  @Param scroller: Scroller = new Scroller();
+  /** 顶部避让高度（状态栏 + Hds 标题栏，vp） */
+  @Param topInset: number = 0;
+  /** 底部避让高度（悬浮页签栏 + 手势条，vp）：列表末尾不被悬浮页签栏遮挡 */
+  @Param bottomInset: number = 0;
   /** 点击 ROM：打开详情页 */
   @Event onOpenRom: (rom: RomEntry) => void = (rom: RomEntry) => {
   };
@@ -31,23 +38,14 @@ export struct FavoritesTab {
 
   build() {
     Column() {
-      Row() {
-        Text('收藏')
-          .fontSize(24)
-          .fontWeight(FontWeight.Bold)
-          .fontColor($r('app.color.text_primary'))
-      }
-      .width('100%')
-      .padding({ left: 16, right: 16, top: 12, bottom: 12 })
-
       if (this.favoriteRoms().length === 0) {
         Column({ space: 12 }) {
           Text('⭐')
             .fontSize(48)
-          Text('暂无收藏的游戏')
+          Text($r('app.string.favtab_empty'))
             .fontSize(16)
             .fontColor($r('app.color.text_secondary'))
-          Text('在「游戏」页点击 ☆ 即可收藏喜欢的游戏')
+          Text($r('app.string.favtab_empty_hint'))
             .fontSize(13)
             .fontColor($r('app.color.text_secondary'))
             .textAlign(TextAlign.Center)
@@ -57,7 +55,7 @@ export struct FavoritesTab {
         .layoutWeight(1)
         .justifyContent(FlexAlign.Center)
       } else {
-        List({ space: 8 }) {
+        List({ space: 8, scroller: this.scroller }) {
           ForEach(this.favoriteRoms(), (rom: RomEntry) => {
             ListItem() {
               RomRow({
@@ -74,14 +72,17 @@ export struct FavoritesTab {
                 },
               })
             }
-          }, (rom: RomEntry) => rom.path)
+          }, (rom: RomEntry) => `${rom.path}|${rom.displayName}`)
         }
         .width('100%')
         .layoutWeight(1)
-        .padding({ left: 16, right: 16, top: 4, bottom: 4 })
+        .padding({ left: 16, right: 16, top: this.topInset + 8, bottom: this.bottomInset + 4 })
       }
     }
     .width('100%')
     .height('100%')
+    // 沉浸状态栏：延伸绘制进状态栏区域（铺页面底色），与主页其他页签一致
+    .backgroundColor($r('app.color.page_background'))
+    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP])
   }
 }

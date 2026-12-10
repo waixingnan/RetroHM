@@ -35,6 +35,50 @@
     {
       "name": "divider_color",
       "value": "#E5E8EE"
+    },
+    {
+      "name": "item_pressed_background",
+      "value": "#14000000"
+    },
+    {
+      "name": "mine_icon_bg_game",
+      "value": "#E8F0FE"
+    },
+    {
+      "name": "mine_icon_bg_formats",
+      "value": "#E0F7FA"
+    },
+    {
+      "name": "mine_icon_bg_theme",
+      "value": "#F3E8FD"
+    },
+    {
+      "name": "mine_icon_bg_language",
+      "value": "#E6F4EA"
+    },
+    {
+      "name": "mine_icon_bg_filter",
+      "value": "#FEF3E0"
+    },
+    {
+      "name": "mine_icon_bg_psp",
+      "value": "#FCE8E6"
+    },
+    {
+      "name": "mine_icon_bg_pad",
+      "value": "#E8EAF6"
+    },
+    {
+      "name": "mine_icon_bg_settings",
+      "value": "#F1F3F4"
+    },
+    {
+      "name": "mine_icon_bg_about",
+      "value": "#E8F0FE"
+    },
+    {
+      "name": "mine_icon_bg_qq",
+      "value": "#D6EEFB"
     }
   ]
 }

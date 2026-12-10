@@ -8,6 +8,7 @@
 
 import { bundleManager } from '@kit.AbilityKit';
 import { unlockMembershipTemporarily } from '../common/MemberUtil';
+import { applyStatusBarColor } from '../common/StatusBarUtil';
 
 /** CoreCredit —— 内置模拟器核心条目 */
 interface CoreCredit {
@@ -23,6 +24,9 @@ const CORE_CREDITS: CoreCredit[] = [
   { label: 'MD', name: 'Genesis Plus GX' },
 ];
 
+/** 按压反馈时长（行背景高亮，文字不变色不位移，避免闪烁/跳动） */
+const PRESSED_DURATION = 100;
+
 /** 路由表 buildMethod（router_map.json → AboutBuilder） */
 @Builder
 export function AboutBuilder() {
@@ -33,6 +37,8 @@ export function AboutBuilder() {
 struct About {
   /** 应用版本号（进入页面时读取，读取失败回退 1.0.0） */
   @Local versionName: string = '1.0.0';
+  /** 当前按压的行 key（'' 无按压；驱动行高亮反馈） */
+  @Local pressedKey: string = '';
   // 「拾光模拟器」连点计数与上次点击时刻（2 秒内连点 5 次解锁会员限制 24 小时）
   private titleTapCount: number = 0;
   private titleLastTapMs: number = 0;
@@ -64,7 +70,16 @@ struct About {
     if (this.titleTapCount >= 5) {
       this.titleTapCount = 0;
       unlockMembershipTemporarily(getContext(this).filesDir);
-      this.getUIContext().getPromptAction().showToast({ message: '会员限制已解锁，24 小时后自动恢复' });
+      this.getUIContext().getPromptAction().showToast({ message: $r('app.string.about_dev_unlock_toast') });
+    }
+  }
+
+  /** 按压反馈：Down 记录按下行（行高亮），Up/Cancel 释放 */
+  private pressFeedback(event: TouchEvent, key: string): void {
+    if (event.type === TouchType.Down) {
+      this.pressedKey = key;
+    } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
+      this.pressedKey = '';
     }
   }
 
@@ -91,15 +106,20 @@ struct About {
             // .clip(true)
             // .margin({ top: 14 })
 
-            Text('拾光模拟器')
+            Text($r('app.string.about_app_name'))
               .fontSize(20)
               .fontWeight(FontWeight.Bold)
               .fontColor($r('app.color.text_primary'))
+              .backgroundColor(this.pressedKey === 'title' ? $r('app.color.item_pressed_background') : Color.Transparent)
+              .animation({ duration: PRESSED_DURATION, curve: Curve.FastOutSlowIn })
+              .onTouch((event: TouchEvent) => {
+                this.pressFeedback(event, 'title');
+              })
               .onClick(() => {
                 this.onAppTitleTap();
               })
 
-            Text(`版本 ${this.versionName}`)
+            Text($r('app.string.about_version', this.versionName))
               .fontSize(13)
               .fontColor($r('app.color.text_secondary'))
               .margin({ bottom: 4 })
@@ -110,15 +130,14 @@ struct About {
 
           // ---------- 应用简介 ----------
           Column() {
-            Text('应用简介')
+            Text($r('app.string.about_intro_title'))
               .fontSize(15)
               .fontWeight(FontWeight.Medium)
               .fontColor($r('app.color.text_primary'))
               .width('100%')
               .padding({ left: 14, right: 14, top: 14 })
 
-            Text('拾光模拟器是一款本地复古游戏模拟器（GB/GBC、FC/NES、SFC/SNES、MD），'
-              + '所有游戏、存档与设置数据均保存在设备本地，无需联网即可使用。')
+            Text($r('app.string.about_intro_desc'))
               .fontSize(13)
               .fontColor($r('app.color.text_secondary'))
               .lineHeight(20)
@@ -131,7 +150,7 @@ struct About {
 
           // ---------- 内置模拟器核心（开源致谢） ----------
           Column() {
-            Text('内置模拟器核心')
+            Text($r('app.string.about_core_title'))
               .fontSize(15)
               .fontWeight(FontWeight.Medium)
               .fontColor($r('app.color.text_primary'))
@@ -156,7 +175,7 @@ struct About {
               .color($r('app.color.divider_color'))
               .margin({ left: 14, right: 14 })
 
-            Text('以上核心均来自开源项目，遵循各自的开源许可协议，在此一并致谢。')
+            Text($r('app.string.about_core_thanks'))
               .fontSize(12)
               .fontColor($r('app.color.text_secondary'))
               .lineHeight(18)
@@ -170,7 +189,7 @@ struct About {
           // ---------- 隐私政策入口 ----------
           Column() {
             Row() {
-              Text('隐私政策')
+              Text($r('app.string.privacy_title'))
                 .fontSize(15)
                 .fontColor($r('app.color.text_primary'))
               Blank()
@@ -180,6 +199,11 @@ struct About {
             }
             .width('100%')
             .padding(14)
+            .backgroundColor(this.pressedKey === 'privacy' ? $r('app.color.item_pressed_background') : Color.Transparent)
+            .animation({ duration: PRESSED_DURATION, curve: Curve.FastOutSlowIn })
+            .onTouch((event: TouchEvent) => {
+              this.pressFeedback(event, 'privacy');
+            })
             .onClick(() => {
               this.navPathStack.pushDestination({ name: 'PrivacyPolicy' }).catch(() => {
               });
@@ -188,6 +212,7 @@ struct About {
           .width('100%')
           .borderRadius(12)
           .backgroundColor($r('app.color.card_background'))
+          .clip(true)
         }
         .height('100%')
         .width('100%')
@@ -199,8 +224,12 @@ struct About {
       .width('100%')
       .height('100%')
     }
-    .title('关于')
+    .title($r('app.string.about_title'))
     .backgroundColor($r('app.color.page_background'))
+    // 进入时恢复不透明状态栏（与页面底色一致），避免继承沉浸页签的透明状态栏
+    .onShown(() => {
+      applyStatusBarColor(getContext(this));
+    })
     .onReady((ctx: NavDestinationContext) => {
       this.navPathStack = ctx.pathStack;
     })

@@ -28,11 +28,11 @@ const ROM_EXTENSIONS: string[] = [
   'nes', 'fds', 'unf', 'unif', 'qd',
   'smc', 'sfc', 'swc', 'fig',
   'md', 'gen', 'smd', 'bin', 'cue', 'iso',
+  'zip', '7z',
 ];
 
 /** 支持格式说明（用于不支持文件的弹窗提示；zip 压缩包会自动解压提取） */
-export const FORMATS_HINT: string = 'GB/GBC：gb gbc dmg sgb\nFC/NES：nes fds unf unif qd\n'
-  + 'SFC/SNES：smc sfc swc fig\nMD：md gen smd bin cue iso\nzip 压缩包将自动解压提取';
+export const FORMATS_HINT: ResourceStr = $r('app.string.common_formats_hint');
 
 /** 判断文件名是否为受支持的 ROM */
 export function isSupportedRom(name: string): boolean {
@@ -58,6 +58,10 @@ export function coreForExtension(ext: string): string {
     case 'swc':
     case 'fig':
       return 'snes9x';
+    case 'zip':
+    case '7z':
+      // 压缩包：需先解压再按内部 ROM 扩展名归类
+      return '';
     default:
       // md/gen/smd/bin/cue/iso 等 MD 系列扩展
       return 'gplusgx';
@@ -71,6 +75,26 @@ export function coreForExtension(ext: string): string {
 export interface RomCategory {
   label: string;  // 页签名称，如 "GB/GBC"
   coreId: string; // 对应核心标识
+}
+
+/** 主机 ROM 扩展名（压缩包内是否含主机 ROM 的判定用） */
+const CONSOLE_ROM_EXTENSIONS: string[] = [
+  'gb', 'gbc', 'dmg', 'sgb',
+  'nes', 'fds', 'unf', 'unif', 'qd',
+  'smc', 'sfc', 'swc', 'fig',
+  'md', 'gen', 'smd',
+  'cue'
+];
+
+/** 解压产物中是否含主机 ROM 扩展名文件（有则按普通压缩包提取） */
+export function containsConsoleRom(entryNames: string[]): boolean {
+  for (const entry of entryNames) {
+    const baseName = entry.split('/').pop() ?? '';
+    if (CONSOLE_ROM_EXTENSIONS.indexOf(extensionOf(baseName)) >= 0) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /** 首页分类页签（与原生侧核心清单一致，顺序即页签顺序） */
@@ -272,8 +296,8 @@ function readMdInternalTitle(romPath: string, romSize: number): string {
 }
 
 /**
- * 读取 ROM 内部标题（按扩展名选择解析器；NES/FDS 系无内部标题、
- * CD 镜像（cue/iso）无标准 ROM 头，均返回空串）。
+ * 读取 ROM 内部标题（按扩展名选择解析器；NES/FDS 系无内部标题，
+ * CD 镜像（cue）无标准 ROM 头，均返回空串）。
  */
 export function internalTitleOf(romPath: string, romSize: number, ext: string): string {
   if (ext === 'gb' || ext === 'dmg' || ext === 'sgb' || ext === 'gbc') {
@@ -291,6 +315,13 @@ export function internalTitleOf(romPath: string, romSize: number, ext: string): 
 /** 标题归一化键：小写、仅保留字母数字（内部标题常无空格或被截断） */
 function titleKeyOf(s: string): string {
   return s.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+/** 显示名映射键：归一化内部标题；标题全为非拉丁字符（如日文 SFO 标题归一化为空）时用原标题，
+ *  保证不同标题不撞键 */
+function displayKeyOf(title: string): string {
+  const key = titleKeyOf(title);
+  return key !== '' ? key : title;
 }
 
 /**
@@ -315,17 +346,176 @@ gChineseTitleNames.set('streetfighter', '街头霸王II·特别冠军版');
 gChineseTitleNames.set('bareknuckle2', '怒之铁拳2');
 gChineseTitleNames.set('bareknuckle3', '怒之铁拳3');
 gChineseTitleNames.set('contrahttpphanteam126com', '魂斗罗·铁血兵团');
+/** CustomNameEntry —— 用户自定义显示名条目（custom_display_names.json） */
+interface CustomNameEntry {
+  key: string;  // 显示名映射键（displayKeyOf）
+  name: string; // 自定义显示名
+}
+
+/** CustomNamesFile —— 自定义显示名持久化模型 */
+interface CustomNamesFile {
+  entries: CustomNameEntry[];
+}
+
+/** 自定义显示名文件名（filesDir 下） */
+const CUSTOM_NAMES_FILE = 'custom_display_names.json';
+
+/** 用户自定义显示名缓存（key = 显示名映射键；详情页重命名写入，扫描/详情页显示时读取） */
+const gCustomDisplayNames: Map<string, string> = new Map<string, string>();
+
+/** RomAliasEntry —— ROM 备注名条目（custom_rom_aliases.json） */
+interface RomAliasEntry {
+  name: string;  // ROM 文件名（键，文件本身不被改动）
+  alias: string; // 展示用备注名
+}
+
+/** RomAliasFile —— ROM 备注名持久化模型 */
+interface RomAliasFile {
+  entries: RomAliasEntry[];
+}
+
+/** ROM 备注名文件名（filesDir 下） */
+const CUSTOM_ROM_ALIASES_FILE = 'custom_rom_aliases.json';
+
+/** ROM 备注名缓存（key = ROM 文件名；详情页重命名写入，仅影响展示，不改动 ROM 文件——
+ *  部分核心依赖 ROM 文件名匹配游戏，物理改名会导致游戏无法运行） */
+const gCustomRomAliases: Map<string, string> = new Map<string, string>();
+
+/** 加载 ROM 备注名（filesDir/custom_rom_aliases.json → 内存缓存） */
+export function loadCustomRomAliases(filesDir: string): void {
+  gCustomRomAliases.clear();
+  try {
+    const path = `${filesDir}/${CUSTOM_ROM_ALIASES_FILE}`;
+    if (!fs.accessSync(path)) {
+      return;
+    }
+    const raw = JSON.parse(fs.readTextSync(path)) as RomAliasFile;
+    if (raw === null || raw === undefined || !Array.isArray(raw.entries)) {
+      return;
+    }
+    for (const e of raw.entries) {
+      if (typeof e.name === 'string' && typeof e.alias === 'string' && e.name !== '' && e.alias !== '') {
+        gCustomRomAliases.set(e.name, e.alias);
+      }
+    }
+  } catch {
+    // 解析失败保持空映射
+  }
+}
+
+/** 保存 ROM 备注名（内存缓存 → filesDir/custom_rom_aliases.json） */
+function saveCustomRomAliases(filesDir: string): void {
+  try {
+    const entries: RomAliasEntry[] = [];
+    gCustomRomAliases.forEach((alias: string, name: string) => {
+      entries.push({ name: name, alias: alias });
+    });
+    const file: RomAliasFile = { entries: entries };
+    const fp = fs.openSync(`${filesDir}/${CUSTOM_ROM_ALIASES_FILE}`,
+      fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE | fs.OpenMode.TRUNC);
+    try {
+      fs.writeSync(fp.fd, JSON.stringify(file));
+    } finally {
+      fs.closeSync(fp);
+    }
+  } catch {
+    // 写入失败忽略（下次重命名时再尝试）
+  }
+}
+
+/** 设置/更新 ROM 备注名（详情页重命名）：按 ROM 文件名记录，仅用于展示，
+ *  不改动 ROM 文件本身与其关联存档/设置；立即更新内存缓存并持久化 */
+export function setCustomRomAlias(filesDir: string, romName: string, alias: string): boolean {
+  if (romName === '' || alias === '') {
+    return false;
+  }
+  gCustomRomAliases.set(romName, alias);
+  saveCustomRomAliases(filesDir);
+  return true;
+}
+
+/** 移除 ROM 备注名（删除游戏时调用，避免映射残留垃圾条目） */
+export function removeCustomRomAlias(filesDir: string, romName: string): void {
+  if (gCustomRomAliases.delete(romName)) {
+    saveCustomRomAliases(filesDir);
+  }
+}
+
+/** 加载自定义显示名（filesDir/custom_display_names.json → 内存缓存） */
+export function loadCustomDisplayNames(filesDir: string): void {
+  gCustomDisplayNames.clear();
+  try {
+    const path = `${filesDir}/${CUSTOM_NAMES_FILE}`;
+    if (!fs.accessSync(path)) {
+      return;
+    }
+    const raw = JSON.parse(fs.readTextSync(path)) as CustomNamesFile;
+    if (raw === null || raw === undefined || !Array.isArray(raw.entries)) {
+      return;
+    }
+    for (const e of raw.entries) {
+      if (typeof e.key === 'string' && typeof e.name === 'string' && e.key !== '' && e.name !== '') {
+        gCustomDisplayNames.set(e.key, e.name);
+      }
+    }
+  } catch {
+    // 解析失败保持空映射
+  }
+}
+
+/** 保存自定义显示名（内存缓存 → filesDir/custom_display_names.json） */
+function saveCustomDisplayNames(filesDir: string): void {
+  try {
+    const entries: CustomNameEntry[] = [];
+    gCustomDisplayNames.forEach((name: string, key: string) => {
+      entries.push({ key: key, name: name });
+    });
+    const file: CustomNamesFile = { entries: entries };
+    const fp = fs.openSync(`${filesDir}/${CUSTOM_NAMES_FILE}`,
+      fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE | fs.OpenMode.TRUNC);
+    try {
+      fs.writeSync(fp.fd, JSON.stringify(file));
+    } finally {
+      fs.closeSync(fp);
+    }
+  } catch {
+    // 写入失败忽略（下次重命名时再尝试）
+  }
+}
+
+/** 设置/更新自定义显示名（详情页重命名）：按 ROM 内部标题记录，
+ *  同标题的游戏镜像共享显示名；立即更新内存缓存并持久化 */
+export function setCustomDisplayName(filesDir: string, romPath: string, romSize: number,
+  ext: string, name: string): boolean {
+  const title = internalTitleOf(romPath, romSize, ext);
+  if (title === '') {
+    return false;
+  }
+  gCustomDisplayNames.set(displayKeyOf(title), name);
+  saveCustomDisplayNames(filesDir);
+  return true;
+}
 
 /**
- * ROM 显示名：有中文映射用中文名，其次内部标题，均无则用 ROM 文件名。
- * 列表/卡片/详情页标题均使用此名称。
+ * ROM 显示名：用户备注名（按 ROM 文件名记录）> 用户自定义名（按内部标题）> 内置中文映射
+ *  > 内部标题，均无则用 ROM 文件名。列表/卡片/详情页标题均使用此名称。
  */
 export function displayNameOf(romPath: string, romSize: number, ext: string, romName: string): string {
+  // 备注名最高优先：按 ROM 文件名记录的纯展示标记，ROM 文件本身不被改动
+  const alias = gCustomRomAliases.get(romName);
+  if (alias !== undefined) {
+    return alias;
+  }
   const title = internalTitleOf(romPath, romSize, ext);
   if (title === '') {
     return romName;
   }
-  const cn = gChineseTitleNames.get(titleKeyOf(title));
+  const key = displayKeyOf(title);
+  const custom = gCustomDisplayNames.get(key);
+  if (custom !== undefined) {
+    return custom;
+  }
+  const cn = gChineseTitleNames.get(key);
   return cn !== undefined ? cn : title;
 }
 
@@ -343,12 +533,13 @@ export function scanRomEntries(romsDir: string): RomEntry[] {
       continue; // 跳过意外出现的子目录
     }
     const ext = extensionOf(name);
+    const coreId = coreForExtension(ext);
     list.push({
       name: name,
       displayName: displayNameOf(path, stat.size, ext, name),
       path: path,
       size: stat.size,
-      coreId: coreForExtension(ext),
+      coreId: coreId,
     });
   }
   // 显示名排序，保证列表稳定

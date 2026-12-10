@@ -1,18 +1,22 @@
 /*
  * pages/tab/GameTab.ets —— 底部导航「游戏」页签（ROM 库）
  * 职责：
- *   1. 顶部标题栏 + 「导入」入口（导入动作通过 onImport 回调交由宿主页执行）；
- *   2. 分类页签：一种游戏格式一个页面（GB/GBC、FC/NES、SFC/SNES、MD），支持左右滑动；
- *   3. ROM 展示：列表 / 网格（卡片式大海报）两种方式，标题栏一键切换并持久化
- *      （app_settings.json 的 gameDisplayMode）；网格列数随窗口宽度自适应
- *      （手机 2 列，平板/PC 横屏时设备越大列数越多）；列表项左滑删除，星标收藏，点击进详情。
+ *   1. 分类页签：一种游戏格式一个页面（GB/GBC、FC/NES、SFC/SNES、MD、PSP），支持左右滑动；
+ *   2. ROM 展示：列表 / 网格（卡片式大海报）两种方式（宿主标题栏菜单切换并持久化，
+ *      app_settings.json 的 gameDisplayMode 由宿主页持有）；网格列数随窗口宽度自适应
+ *      （手机 2 列，平板/PC 横屏时设备越大列数越多）；列表项左滑删除，星标收藏，点击进详情；
+ *   3. 多选删除：长按进入，顶栏变为批量操作栏；
+ *   4. 沉浸布局：宿主 HdsNavigation 标题栏浮于内容之上（内容从屏幕顶端起），
+ *      topInset 避让标题栏区域，bottomInset 避让底部悬浮页签栏。
  */
 
 import { RomEntry, RomCategory, ROM_CATEGORIES } from '../../common/RomLibraryUtil';
 import { RomRow } from '../component/RomRow';
 import { RomCard } from '../component/RomCard';
-import { loadAppSettings, saveAppSettings } from '../../common/AppSettingsUtil';
 import { window } from '@kit.ArkUI';
+
+/** 按压反馈时长 */
+const PRESSED_DURATION = 100;
 
 @ComponentV2
 export struct GameTab {
@@ -20,11 +24,6 @@ export struct GameTab {
   @Param romList: RomEntry[] = [];
   /** 收藏的 ROM 文件名列表（星标状态来源） */
   @Param favoriteNames: string[] = [];
-  /** 导入中标志（防止重复打开选择器） */
-  @Param importing: boolean = false;
-  /** 点击「导入」：由宿主页打开文档选择器 */
-  @Event onImport: () => void = () => {
-  };
   /** 点击 ROM：打开详情页 */
   @Event onOpenRom: (rom: RomEntry) => void = (rom: RomEntry) => {
   };
@@ -37,8 +36,14 @@ export struct GameTab {
   /** 多选删除：宿主批量删除（一次确认） */
   @Event onDeleteRoms: (roms: RomEntry[]) => void = (roms: RomEntry[]) => {
   };
-  /** 游戏页展示方式：'list' 列表 | 'grid' 网格（卡片式大海报） */
-  @Local displayMode: string = 'list';
+  /** 游戏页展示方式：'list' 列表 | 'grid' 网格（卡片式大海报）；宿主页持有并持久化 */
+  @Param displayMode: string = 'list';
+  /** 顶部避让高度（状态栏 + Hds 标题栏，vp）：分类页签/多选栏避开悬浮标题栏 */
+  @Param topInset: number = 0;
+  /** 底部避让高度（悬浮页签栏 + 手势条，vp）：列表末尾不被悬浮页签栏遮挡 */
+  @Param bottomInset: number = 0;
+  /** 各分类滚动控制器（宿主创建并绑定给标题栏滚动联动，本页签 Grid/List 使用） */
+  @Param scrollers: Scroller[] = [];
   /** 多选删除模式中（顶栏变为批量操作栏，卡片/行点击切换选中） */
   @Local multiSelect: boolean = false;
   /** 多选模式下已选中的 ROM 文件名列表 */
@@ -47,11 +52,21 @@ export struct GameTab {
   @Local currentCategoryIndex: number = 0;
   /** 网格列数：随窗口宽度自适应（设备越大/越宽列数越多，适配平板/PC 横屏） */
   @Local gridColumns: number = 2;
+  /** 按压中的元素 key（驱动多选栏按钮按压反馈） */
+  @Local pressedKey: string = '';
   /** 主窗口引用（aboutToDisappear 时解绑尺寸监听） */
   private mainWindow?: window.Window;
 
+  /** 按压反馈：Down 记录按下行，Up/Cancel 释放 */
+  private pressFeedback(event: TouchEvent, key: string): void {
+    if (event.type === TouchType.Down) {
+      this.pressedKey = key;
+    } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
+      this.pressedKey = '';
+    }
+  }
+
   aboutToAppear(): void {
-    this.displayMode = loadAppSettings(getContext(this).filesDir).gameDisplayMode;
     this.setupGridColumns();
   }
 
@@ -97,15 +112,6 @@ export struct GameTab {
       parts.push('1fr');
     }
     return parts.join(' ');
-  }
-
-  /** 切换列表/网格展示方式并持久化 */
-  private toggleDisplayMode(): void {
-    this.displayMode = this.displayMode === 'grid' ? 'list' : 'grid';
-    const filesDir = getContext(this).filesDir;
-    const settings = loadAppSettings(filesDir);
-    settings.gameDisplayMode = this.displayMode;
-    saveAppSettings(filesDir, settings);
   }
 
   /** 取某一分类（核心）下的 ROM 列表 */
@@ -184,21 +190,21 @@ export struct GameTab {
   /** 多选删除：二次确认后交由宿主批量删除，并退出多选模式 */
   private confirmDeleteSelected(): void {
     if (this.selectedNames.length === 0) {
-      this.getUIContext().getPromptAction().showToast({ message: '请先勾选要删除的游戏' });
+      this.getUIContext().getPromptAction().showToast({ message: $r('app.string.gametab_select_first') });
       return;
     }
     const roms: RomEntry[] = this.romList.filter((rom: RomEntry): boolean =>
       this.selectedNames.indexOf(rom.name) >= 0);
     this.getUIContext().showAlertDialog({
-      title: '删除游戏',
-      message: `确定删除选中的 ${roms.length} 个游戏吗？\n游戏文件、存档与设置将一并删除，不可恢复。`,
+      title: $r('app.string.gametab_delete_game_title'),
+      message: $r('app.string.gametab_delete_selected_message', roms.length),
       primaryButton: {
-        value: '取消',
+        value: $r('app.string.gametab_cancel'),
         action: () => {
         },
       },
       secondaryButton: {
-        value: '删除',
+        value: $r('app.string.gametab_delete'),
         fontColor: Color.Red,
         action: () => {
           this.onDeleteRoms(roms);
@@ -210,16 +216,16 @@ export struct GameTab {
 
   /** 分类页内容：某一游戏格式分类下的 ROM 列表（或空态引导） */
   @Builder
-  private romListPage(coreId: string) {
+  private romListPage(coreId: string, index: number) {
     if (this.romsOfCore(coreId).length === 0) {
       // 空列表引导：提示导入
       Column({ space: 12 }) {
         Text('🎮')
           .fontSize(48)
-        Text('该分类下暂无游戏')
+        Text($r('app.string.gametab_empty_category'))
           .fontSize(16)
           .fontColor($r('app.color.text_secondary'))
-        Text('点击右上角「+」图标，从手机存储中导入游戏')
+        Text($r('app.string.gametab_empty_hint'))
           .fontSize(13)
           .fontColor($r('app.color.text_secondary'))
           .textAlign(TextAlign.Center)
@@ -230,7 +236,7 @@ export struct GameTab {
       .justifyContent(FlexAlign.Center)
     } else if (this.displayMode === 'grid') {
       // 网格模式：卡片式大海报（列数随窗口宽度自适应，设备越大列越多），点击进详情，星标收藏
-      Grid() {
+      Grid(this.scrollers[index] ?? new Scroller()) {
         ForEach(this.romsOfCore(coreId), (rom: RomEntry) => {
           GridItem() {
             RomCard({
@@ -253,16 +259,16 @@ export struct GameTab {
               },
             })
           }
-        }, (rom: RomEntry) => rom.path)
+        }, (rom: RomEntry) => `${rom.path}|${rom.displayName}`)
       }
       .columnsTemplate(this.columnsTemplateOf(this.gridColumns))
       .columnsGap(12)
       .rowsGap(12)
       .width('100%')
       .height('100%')
-      .padding({ left: 16, right: 16, top: 4, bottom: 4 })
+      .padding({ left: 16, right: 16, top: 4, bottom: this.bottomInset + 4 })
     } else {
-      List({ space: 8 }) {
+      List({ space: 8, scroller: this.scrollers[index] ?? new Scroller() }) {
         ForEach(this.romsOfCore(coreId), (rom: RomEntry) => {
           ListItem() {
             RomRow({
@@ -285,37 +291,50 @@ export struct GameTab {
               },
             })
           }
-        }, (rom: RomEntry) => rom.path)
+        }, (rom: RomEntry) => `${rom.path}|${rom.displayName}`)
       }
       .width('100%')
       .height('100%')
-      .padding({ left: 16, right: 16, top: 4, bottom: 4 })
+      .padding({ left: 16, right: 16, top: 4, bottom: 0 })
     }
   }
 
   build() {
     Column() {
-      // 顶部标题栏：多选模式时替换为批量操作栏
+      // 多选模式批量操作栏（普通模式无顶栏——标题在宿主 Hds 标题栏，内容直达屏幕顶端，
+      // 由 topInset 避让悬浮标题栏区域，滚动内容穿过标题栏形成渐变模糊）
       if (this.multiSelect) {
         Row({ space: 14 }) {
-          Text('取消')
+          Text($r('app.string.gametab_cancel'))
             .fontSize(15)
             .fontColor($r('app.color.text_secondary'))
+            .borderRadius(8)
+            .backgroundColor(this.pressedKey === 'cancel' ? $r('app.color.item_pressed_background') : Color.Transparent)
+            .animation({ duration: PRESSED_DURATION, curve: Curve.FastOutSlowIn })
+            .onTouch((event: TouchEvent) => {
+              this.pressFeedback(event, 'cancel');
+            })
             .onClick(() => {
               this.exitMultiSelect();
             })
-          Text(`已选 ${this.selectedNames.length} 项`)
+          Text($r('app.string.gametab_selected_count', this.selectedNames.length))
             .fontSize(16)
             .fontWeight(FontWeight.Medium)
             .fontColor($r('app.color.text_primary'))
           Blank()
-          Text(this.currentTabAllSelected() ? '取消全选' : '全选')
+          Text(this.currentTabAllSelected() ? $r('app.string.gametab_deselect_all') : $r('app.string.gametab_select_all'))
             .fontSize(15)
             .fontColor($r('app.color.text_secondary'))
+            .borderRadius(8)
+            .backgroundColor(this.pressedKey === 'selectAll' ? $r('app.color.item_pressed_background') : Color.Transparent)
+            .animation({ duration: PRESSED_DURATION, curve: Curve.FastOutSlowIn })
+            .onTouch((event: TouchEvent) => {
+              this.pressFeedback(event, 'selectAll');
+            })
             .onClick(() => {
               this.toggleSelectAll();
             })
-          Text(`删除 ${this.selectedNames.length}`)
+          Text($r('app.string.gametab_delete_count', this.selectedNames.length))
             .fontSize(15)
             .fontWeight(FontWeight.Medium)
             .fontColor(this.selectedNames.length > 0 ? Color.Red : $r('app.color.text_secondary'))
@@ -323,75 +342,34 @@ export struct GameTab {
             .borderRadius(16)
             .backgroundColor($r('app.color.card_background'))
             .border({ width: 1, color: $r('app.color.divider_color') })
+            .scale({ x: this.pressedKey === 'delete' ? 0.95 : 1, y: this.pressedKey === 'delete' ? 0.95 : 1 })
+            .animation({ duration: PRESSED_DURATION, curve: Curve.FastOutSlowIn })
+            .onTouch((event: TouchEvent) => {
+              this.pressFeedback(event, 'delete');
+            })
             .onClick(() => {
               this.confirmDeleteSelected();
             })
         }
         .width('100%')
-        .padding({ left: 16, right: 16, top: 12, bottom: 12 })
-      } else {
-        Row() {
-          Text('游戏')
-            .fontSize(24)
-            .fontWeight(FontWeight.Bold)
-            .fontColor($r('app.color.text_primary'))
-          Blank()
-          // 列表/网格切换按钮：图标显示点击后将切换到的模式
-          Stack() {
-            if (this.displayMode === 'grid') {
-              // 四条杠 = 列表模式图标
-              Column({ space: 3 }) {
-                Rect({ width: 16, height: 1 }).fill($r('app.color.text_secondary'))
-                Rect({ width: 16, height: 1 }).fill($r('app.color.text_secondary'))
-                Rect({ width: 16, height: 1 }).fill($r('app.color.text_secondary'))
-                Rect({ width: 16, height: 1 }).fill($r('app.color.text_secondary'))
-              }
-            } else {
-              Text('▦')
-                .fontSize(20)
-                .textAlign(TextAlign.Center)
-                .fontColor($r('app.color.text_secondary'))
-            }
-          }
-          .width(36)
-          .height(36)
-          .borderRadius(20)
-          .backgroundColor($r('app.color.card_background'))
-          .border({ width: 1, color: $r('app.color.divider_color') })
-          .margin({ right: 10 })
-          .onClick(() => {
-            this.toggleDisplayMode();
-          })
-          // 「导入」按钮：+ 图标
-          Text('+')
-            .fontSize(20)
-            .textAlign(TextAlign.Center)
-            .fontColor($r('app.color.text_secondary'))
-            .width(36)
-            .height(36)
-            .borderRadius(20)
-            .backgroundColor($r('app.color.card_background'))
-            .border({ width: 1, color: $r('app.color.divider_color') })
-            .margin({ right: 10 })
-            .onClick(() => {
-              this.onImport();
-            })
-        }
-        .width('100%')
-        .padding({ left: 16, right: 16, top: 12, bottom: 12 })
+        .padding({ left: 16, right: 16, top: this.topInset + 12, bottom: 12 })
       }
 
       // 分类页签：一种游戏格式一个页面，支持左右滑动
       Tabs({ barPosition: BarPosition.Start }) {
-        ForEach(ROM_CATEGORIES, (cat: RomCategory) => {
+        ForEach(ROM_CATEGORIES, (cat: RomCategory, index: number) => {
           TabContent() {
-            this.romListPage(cat.coreId)
+            this.romListPage(cat.coreId, index)
           }
           .tabBar(SubTabBarStyle.of(cat.label))
         }, (cat: RomCategory) => cat.coreId)
       }
       .layoutWeight(1)
       .width('100%')
+      // 沉浸布局：普通模式分类页签整体下移避开悬浮标题栏（多选模式由批量操作栏占位避让）
+      .padding({ top: this.multiSelect ? 0 : this.topInset })
+      // Scrollable：页签按标题内容自适应宽度，避免 Fixed 平分挤压导致标题截断
+      .barMode(BarMode.Scrollable)
       .scrollable(true) // 允许左右滑动切换分类页
       .onChange((index: number) => {
         this.currentCategoryIndex = index;
@@ -399,5 +377,9 @@ export struct GameTab {
     }
     .width('100%')
     .height('100%')
+    // 沉浸状态栏：非全屏布局下窗口内容区自带状态栏避让，
+    // 组件需 expandSafeArea 延伸绘制进状态栏区域（铺页面底色）才能形成一体沉浸
+    .backgroundColor($r('app.color.page_background'))
+    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP])
   }
 }

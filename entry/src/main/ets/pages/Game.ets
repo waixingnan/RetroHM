@@ -3,13 +3,14 @@
  * 职责：
  *   1. 携带 ROM 路径与核心标识进入，完成 init→loadCore→loadRom→start 启动链路；
  *   2. XComponent(surface) 承载原生渲染画面（libraryname 指向 retrohost 模块），
- *      沉浸式全屏（隐藏状态栏/导航条）+ 默认横屏；
+ *      沉浸式全屏（隐藏状态栏/导航条）；窗口恒竖屏、永不转屏（杜绝窗口级
+ *      旋转动画与页面转场交叠闪烁），横屏游戏由页面内容整体旋转 90° 呈现；
  *   3. 按每游戏设置生效：虚拟手柄显隐、摇杆/十字键、左右互换、按键大小与透明度、
  *      按键位置（方向键组、开始/选择、A/B/X/Y 单独拖拽自定义）、
  *      画面大小与比例（原生层实时缩放）、启动后自动读档；
  *   4. 右侧悬浮「⚙」打开滑入式设置面板：即时存档、读档、屏幕与画面、编辑按键、操作；
  *   5. 触摸按键/摇杆合成 libretro 手柄位掩码实时下发原生层；
- *   6. 退出时落盘 SRAM 并恢复系统栏与方向。
+ *   6. 退出时落盘 SRAM 并恢复系统栏与方向跟随。
  */
 
 import retrohost from 'libretrohost.so';
@@ -20,12 +21,13 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import {
   GameSettingsData,
   PadOffsets,
+  SLOT_COUNT,
   defaultPadOffsets,
   loadGameSettings,
   saveBaseName,
   saveGameSettings,
 } from '../common/GameUtil';
-import { loadAppSettings, saveAppSettings, screenFilterIdOf } from '../common/AppSettingsUtil';
+import { loadAppSettings } from '../common/AppSettingsUtil';
 
 /** libretro 手柄按键位定义（与 libretro.h JOYPAD id 一致） */
 const PAD_B: number = 1 << 0;
@@ -44,17 +46,20 @@ const DIR_BITS: number = PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT;
 
 /** RatioOption —— 画面比例选项 */
 interface RatioOption {
-  label: string; // 显示名
+  label: ResourceStr; // 显示名
   value: string; // 设置值
 }
 
 /** 画面比例选项（设置面板「屏幕与画面」） */
 const RATIO_OPTIONS: RatioOption[] = [
-  { label: '适配', value: 'fit' },
+  { label: $r('app.string.game_ratio_fit'), value: 'fit' },
   { label: '4:3', value: '43' },
   { label: '16:9', value: '169' },
-  { label: '拉伸', value: 'stretch' },
+  { label: $r('app.string.game_ratio_stretch'), value: 'stretch' },
 ];
+
+/** loadCore 失败内部标记（catch 中映射为国际化文案，不直接对用户显示） */
+const CORE_LOAD_FAILED_MARK: string = 'core_load_failed';
 
 /** 两位数字补零（存档时间显示用） */
 function twoDigits(n: number): string {
@@ -65,6 +70,15 @@ function twoDigits(n: number): string {
 function formatSlotTime(sec: number): string {
   const d = new Date(sec * 1000);
   return `${twoDigits(d.getMonth() + 1)}-${twoDigits(d.getDate())} ${twoDigits(d.getHours())}:${twoDigits(d.getMinutes())}`;
+}
+
+/** 槽位序号列表（0 到 SLOT_COUNT-1，共 10 个） */
+function slotIndexList(): number[] {
+  const list: number[] = [];
+  for (let i = 0; i < SLOT_COUNT; i++) {
+    list.push(i);
+  }
+  return list;
 }
 
 /** 画面比例设置值 → 原生渲染层比例模式（0 等比 / 1 4:3 / 2 16:9 / 3 拉伸） */
@@ -185,6 +199,33 @@ struct Joystick {
   @Local knobDx: number = 0;
   @Local knobDy: number = 0;
 
+  /** 上一帧方向掩码（滞回判定用） */
+  private lastMask: number = 0;
+
+  /** 拖动起始触点（组件本地坐标） */
+  private gestureStartX: number = 0;
+  private gestureStartY: number = 0;
+
+  /** 单轴方向位（带滞回）：已激活方向需回落到 exit 阈值以下才退出 */
+  private axisMask(value: number, posBit: number, negBit: number, enter: number, exit: number): number {
+    let m = 0;
+    if ((this.lastMask & posBit) !== 0) {
+      if (value > exit) {
+        m |= posBit;
+      }
+    } else if (value > enter) {
+      m |= posBit;
+    }
+    if ((this.lastMask & negBit) !== 0) {
+      if (value < -exit) {
+        m |= negBit;
+      }
+    } else if (value < -enter) {
+      m |= negBit;
+    }
+    return m;
+  }
+
   /** 根据拖动偏移更新摇杆头位置并判定方向 */
   private updateKnob(offsetX: number, offsetY: number): void {
     const maxR = (this.stickSize - this.knobSize) / 2;
@@ -197,28 +238,23 @@ struct Joystick {
     }
     this.knobDx = dx;
     this.knobDy = dy;
-    // 8 方向判定：总位移超过 30% 行程生效，单轴阈值 40% 行程
+    // 8 方向判定（带滞回）：进入阈值 40% 行程、退出阈值 25% 行程。
+    // 无滞回时手指在对角边界微动，方向位以 30~70ms 粒度高频翻转，
+    // 游戏收到连续换向指令，人物原地抖动走不动
     let mask = 0;
-    if (len > maxR * 0.3) {
-      if (dx > maxR * 0.4) {
-        mask |= PAD_RIGHT;
-      }
-      if (dx < -maxR * 0.4) {
-        mask |= PAD_LEFT;
-      }
-      if (dy > maxR * 0.4) {
-        mask |= PAD_DOWN;
-      }
-      if (dy < -maxR * 0.4) {
-        mask |= PAD_UP;
-      }
+    if (len > maxR * 0.25) {
+      const enter = maxR * 0.4;
+      const exit = maxR * 0.25;
+      mask |= this.axisMask(dx, PAD_RIGHT, PAD_LEFT, enter, exit);
+      mask |= this.axisMask(dy, PAD_DOWN, PAD_UP, enter, exit);
     }
+    this.lastMask = mask;
     this.onDirection(mask);
   }
 
   build() {
     Stack() {
-      // 底盘
+      // 底盘（背景/描边与 PadButton 按键同色）
       Column() {
         Text('✥')
           .fontSize(20)
@@ -228,8 +264,8 @@ struct Joystick {
       .height(this.stickSize)
       .borderRadius(this.stickSize / 2)
       .justifyContent(FlexAlign.Center)
-      .backgroundColor('rgba(255,255,255,0.10)')
-      .border({ width: 1, color: 'rgba(255,255,255,0.25)' })
+      .backgroundColor('rgba(255,255,255,0.18)')
+      .border({ width: 1, color: 'rgba(255,255,255,0.35)' })
 
       // 摇杆头（跟随拖动）
       Column() {
@@ -246,20 +282,24 @@ struct Joystick {
     }
     .width(this.stickSize)
     .height(this.stickSize)
-    .gesture(PanGesture({ fingers: 1, distance: 0 })
-      .onActionUpdate((event: GestureEvent) => {
-        this.updateKnob(event.offsetX, event.offsetY);
-      })
-      .onActionEnd(() => {
+    // onTouch + 本地坐标：触摸命中已应用旋转变换的逆映射，
+    // 页面整体旋转 90°（横屏内容）时方向计算同样正确
+    .onTouch((event: TouchEvent) => {
+      if (event.touches.length === 0) {
+        return;
+      }
+      const touch = event.touches[0];
+      if (event.type === TouchType.Down) {
+        this.gestureStartX = touch.x;
+        this.gestureStartY = touch.y;
+      } else if (event.type === TouchType.Move) {
+        this.updateKnob(touch.x - this.gestureStartX, touch.y - this.gestureStartY);
+      } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
         this.knobDx = 0;
         this.knobDy = 0;
         this.onDirection(0); // 松手回中，清方向
-      })
-      .onActionCancel(() => {
-        this.knobDx = 0;
-        this.knobDy = 0;
-        this.onDirection(0);
-      }))
+      }
+    })
   }
 }
 
@@ -284,7 +324,7 @@ struct Game {
   /** 暂停状态（驱动暂停遮罩层） */
   @Local paused: boolean = false;
   /** 启动失败提示文案（非空时显示错误层） */
-  @Local loadError: string = '';
+  @Local loadError: ResourceStr = '';
   /** 是否显示虚拟手柄（来自每游戏设置） */
   @Local showPad: boolean = true;
   /** 方向键与 ABXY 左右互换（来自每游戏设置） */
@@ -307,6 +347,13 @@ struct Game {
 
   /** 右侧设置面板显隐 */
   @Local showSettingsPanel: boolean = false;
+
+  /** 即时存档/读档弹窗显隐（设置面板「即时存档」按钮点开） */
+  @Local showSlotDialog: boolean = false;
+
+  /** 编辑按键位置悬浮面板显隐（设置面板「编辑按键位置」按钮点开；
+   *  与手柄同层布局，显示时可直接拖动按键，非模态） */
+  @Local showPadEditPanel: boolean = false;
 
   /** 屏幕与画面设置（原生层实时生效） */
   @Local screenScale: number = 1.0;   // 画面大小（0.6-1.5，1.0=适配）
@@ -335,21 +382,31 @@ struct Game {
   private offsetsPortrait: PadOffsets = defaultPadOffsets();
   /** 横屏方向的按键偏移存档 */
   private offsetsLandscape: PadOffsets = defaultPadOffsets();
+  /** 本游戏是否在游戏内自定义过按键布局（未自定义时跟随 PadLayout 页的全局布局） */
+  private padCustomized: boolean = false;
 
   /** 编辑态拖拽：上一次触点屏幕坐标（绝对坐标，免疫组件自身位移） */
   private lastEditScreenX: number = 0;
   private lastEditScreenY: number = 0;
   /** windowSizeChange 监听只注册一次 */
   private sizeListenerBound: boolean = false;
+  /** windowSizeChange 去抖定时器句柄：全屏切换期间窗口尺寸渐变多次回调，
+   *  去抖后等尺寸稳定一次到位 */
+  private sizeDebounceId: number = -1;
 
   /** 拖动调节中的滑杆（0 无 / 1 画面大小 / 2 按键大小 / 3 透明度）：
    *  拖动期间隐藏面板背景与其它元素，便于实时预览游戏画面与手柄 */
   @Local adjustKind: number = 0;
 
-  /** 屏幕尺寸（vp，进页/进入编辑模式时刷新）：按键贴边定位与拖拽钳制使用；
+  /** 布局尺寸（vp，进页/进入编辑模式时刷新）：按键贴边定位与拖拽钳制使用；
+   *  窗口恒竖屏，横屏内容（整体旋转 90°）的布局宽高 = 窗口宽高互换；
    *  @Local 保证窗口尺寸异步刷新后布局跟随重算 */
   @Local screenW: number = 1000;
   @Local screenH: number = 500;
+
+  /** 状态栏高度（vp，进页取一次）：组件级沉浸（状态栏常显悬浮于画面上）时，
+   *  竖屏内容下顶栏/浮层顶部按此避让状态栏图标，避免叠压 */
+  @Local statusBarH: number = 0;
 
   /** 启动后自动读档槽位（-1 关闭；来自每游戏设置，默认 0=槽 1）；
    *  退出时也自动存档到该槽位 */
@@ -359,10 +416,26 @@ struct Game {
 
   /** 当前进度对应槽位（最近一次成功读/存档的槽位；-1 表示尚无） */
   @Local activeSlot: number = -1;
-  /** 各槽位是否有存档（打开面板/存读档后刷新） */
-  @Local slotHasSave: boolean[] = [false, false, false];
+  /** 各槽位是否有存档（打开面板/存读档后刷新；槽位 0-9 对应槽 1-10） */
+  @Local slotHasSave: boolean[] = new Array<boolean>(SLOT_COUNT).fill(false);
   /** 各槽位保存时间文案（无存档为「空槽位」） */
-  @Local slotTimeLabels: string[] = ['空槽位', '空槽位', '空槽位'];
+  @Local slotTimeLabels: ResourceStr[] =
+    new Array<ResourceStr>(SLOT_COUNT).fill($r('app.string.game_slot_empty'));
+  /** 最近一次长按删除槽位的时间戳（ms）：删除后短时忽略槽位点击，防长按抬手误触存/读档 */
+  private lastDeleteAt: number = 0;
+  /** 槽位序号列表（0-9，驱动存/读档面板 ForEach 渲染 10 个槽位） */
+  private slotIndexList: number[] = slotIndexList();
+
+  /** 启动中遮罩透明度：进页显示（黑底加载层），画面首帧出现后淡出 */
+  @Local bootMaskOpacity: number = 1;
+
+  /** 退出确认弹层显隐（页面内自绘，随内容方向旋转） */
+  @Local showExitConfirm: boolean = false;
+  /** 页面内提示文案（非空时顶部显示提示条；横屏内容下系统 Toast 文字躺倒，
+   *  改用页面内自绘提示替代系统 Toast） */
+  @Local tipMsg: ResourceStr = '';
+  /** 提示条自动消失定时器 */
+  private tipTimerId: number = -1;
 
   /** 帧率显示总开关（来自应用设置；全局关闭时全部游戏不显示） */
   private appShowFps: boolean = true;
@@ -372,6 +445,23 @@ struct Game {
   @Local fpsText: string = '';
   /** 帧率轮询定时器 id（-1 未启动） */
   private fpsTimerId: number = -1;
+
+  /** 提示信息：横屏内容（整体旋转 90°）时系统 Toast 文字不随内容旋转会躺倒，
+   *  改为页面内顶部提示条；竖屏内容沿用系统 Toast */
+  private showTip(message: ResourceStr): void {
+    if (this.isContentLandscape()) {
+      this.tipMsg = message;
+      if (this.tipTimerId >= 0) {
+        clearTimeout(this.tipTimerId);
+      }
+      this.tipTimerId = setTimeout((): void => {
+        this.tipMsg = '';
+        this.tipTimerId = -1;
+      }, 1500);
+    } else {
+      this.getUIContext().getPromptAction().showToast({ message: message });
+    }
+  }
 
   /** 合成最终输入位掩码（按键位 | 摇杆方向位）并下发原生层 */
   private setInputNow(): void {
@@ -454,16 +544,17 @@ struct Game {
     });
   }
 
-  /** 即时存档槽路径（slot 0-2；与原生侧一致：去扩展名基名 + .slotN） */
+  /** 即时存档槽路径（slot 0-9；与原生侧一致：去扩展名基名 + .slotN） */
   private statePathOf(slot: number): string {
     return `${getContext(this).filesDir}/states/${saveBaseName(this.romTitle)}.slot${slot}`;
   }
 
-  /** 刷新三个槽位的存档状态（是否存在 + 保存时间） */
+  /** 刷新全部槽位的存档状态（是否存在 + 保存时间，槽 1-10） */
   private refreshSlotStates(): void {
-    const has: boolean[] = [false, false, false];
-    const labels: string[] = ['空槽位', '空槽位', '空槽位'];
-    for (let slot = 0; slot < 3; slot++) {
+    const has: boolean[] = new Array<boolean>(SLOT_COUNT).fill(false);
+    const labels: ResourceStr[] =
+      new Array<ResourceStr>(SLOT_COUNT).fill($r('app.string.game_slot_empty'));
+    for (let slot = 0; slot < SLOT_COUNT; slot++) {
       const path = this.statePathOf(slot);
       try {
         if (fs.accessSync(path)) {
@@ -497,6 +588,16 @@ struct Game {
     }, 500);
   }
 
+  /** 启动遮罩淡出：启动链路完成后延时淡出，画面出现前不露出黑屏空窗 */
+  private tryHideBootMask(): void {
+    if (this.bootMaskOpacity <= 0 || this.leavingPage) {
+      return;
+    }
+    this.getUIContext().animateTo({ duration: 400, curve: Curve.EaseOut }, (): void => {
+      this.bootMaskOpacity = 0;
+    });
+  }
+
   /** 停止帧率轮询（离开页面时调用） */
   private stopFpsTimer(): void {
     if (this.fpsTimerId >= 0) {
@@ -505,16 +606,16 @@ struct Game {
     }
   }
 
-  /** 即时存档到指定槽位（0-2），结果以 Toast 反馈 */
+  /** 即时存档到指定槽位（0-2），结果以提示反馈 */
   private saveToSlot(slot: number): void {
     try {
       retrohost.saveState(slot);
       this.activeSlot = slot; // 当前进度对应槽位
       this.refreshSlotStates();
-      this.getUIContext().getPromptAction().showToast({ message: `已存档到槽 ${slot + 1}` });
+      this.showTip($r('app.string.game_saved_to_slot', slot + 1));
     } catch (error) {
       const err = error as BusinessError;
-      this.getUIContext().getPromptAction().showToast({ message: `存档失败：${err.message}` });
+      this.showTip($r('app.string.game_save_failed', err.message));
     }
   }
 
@@ -524,10 +625,33 @@ struct Game {
       retrohost.loadState(slot);
       this.activeSlot = slot; // 当前进度对应槽位
       this.refreshSlotStates();
-      this.getUIContext().getPromptAction().showToast({ message: `已读取槽 ${slot + 1}` });
+      this.showTip($r('app.string.game_loaded_slot', slot + 1));
     } catch (error) {
       const err = error as BusinessError;
-      this.getUIContext().getPromptAction().showToast({ message: `读档失败：${err.message}` });
+      this.showTip($r('app.string.game_load_failed', err.message));
+    }
+  }
+
+  /** 长按槽位删除该槽存档（含 .auto 标记）：用于清理早期版本遗留的坏档 */
+  private deleteSlotSave(slot: number): void {
+    const path = this.statePathOf(slot);
+    try {
+      if (fs.accessSync(path)) {
+        fs.unlinkSync(path);
+      }
+      const marker = `${path}.auto`;
+      if (fs.accessSync(marker)) {
+        fs.unlinkSync(marker);
+      }
+      if (this.activeSlot === slot) {
+        this.activeSlot = -1;
+      }
+      this.lastDeleteAt = Date.now(); // 删除后短时忽略点击（长按抬手会误触 onClick）
+      this.refreshSlotStates();
+      this.showTip($r('app.string.game_slot_deleted', slot + 1));
+    } catch (error) {
+      const err = error as BusinessError;
+      this.showTip($r('app.string.game_delete_failed', err.message));
     }
   }
 
@@ -554,9 +678,16 @@ struct Game {
     return this.swapPad ? 15 + half : this.screenW - 15 - half;
   }
 
-  /** 是否竖屏（竖屏专用布局：画面在顶部显示、手柄层随之上移） */
+  /** 内容是否横屏布局（orientationMode：auto=默认横屏 / portrait=竖屏）。
+   *  窗口恒竖屏、永不转屏（杜绝窗口级旋转动画与转场交叠闪烁）；
+   *  横屏游戏由页面内容整体旋转 90° 呈现，用户逆时针横持手机观看 */
+  private isContentLandscape(): boolean {
+    return this.orientationMode !== 'portrait';
+  }
+
+  /** 是否竖屏内容（竖屏专用布局：画面在顶部显示、手柄层随之上移） */
   private isPortrait(): boolean {
-    return this.screenH > this.screenW;
+    return !this.isContentLandscape();
   }
 
   /** 竖屏画面区高度（vp）：按 4:3 适配宽度，最高不超过屏幕一半 */
@@ -765,9 +896,10 @@ struct Game {
     return false;
   }
 
-  /** 重置按键位置：全部恢复默认布局并保存 */
+  /** 重置按键位置：全部恢复默认布局并保存（此后本游戏固定默认布局，不跟随全局） */
   private resetPadLayout(): void {
     this.editDragGroup = -1;
+    this.padCustomized = true;
     this.padDirDx = 0;
     this.padDirDy = 0;
     this.padStartDx = 0;
@@ -783,19 +915,28 @@ struct Game {
     this.padYDx = 0;
     this.padYDy = 0;
     this.persistSettings();
-    this.persistGlobalPadLayout();
-    this.getUIContext().getPromptAction().showToast({ message: '按键位置已重置' });
+    this.showTip($r('app.string.game_pad_layout_reset'));
   }
 
-  /** 刷新屏幕尺寸（vp）：先用 display 同步兜底（首帧即正确），再用窗口实际尺寸修正；
-   *  并注册 windowSizeChange 监听（仅一次），横竖屏切换后贴边布局自动重算 */
+  /** 按内容方向换算布局尺寸：横屏内容（整体旋转 90°）的布局宽高 = 窗口宽高互换 */
+  private applyLayoutSize(windowW: number, windowH: number): void {
+    if (this.isContentLandscape()) {
+      this.screenW = windowH;
+      this.screenH = windowW;
+    } else {
+      this.screenW = windowW;
+      this.screenH = windowH;
+    }
+  }
+
+  /** 刷新布局尺寸（vp）：先用 display 同步兜底（首帧即正确），再用窗口实际尺寸修正；
+   *  并注册 windowSizeChange 监听（仅一次），尺寸变化后贴边布局自动重算 */
   private refreshScreenSize(): void {
     try {
       const disp = display.getDefaultDisplaySync();
       const dPx = disp.densityPixels > 0 ? disp.densityPixels : 3;
       if (disp.width > 0 && disp.height > 0) {
-        this.screenW = disp.width / dPx;
-        this.screenH = disp.height / dPx;
+        this.applyLayoutSize(disp.width / dPx, disp.height / dPx);
       }
     } catch (error) {
       // display 取失败：沿用当前值，等待窗口尺寸修正
@@ -805,15 +946,20 @@ struct Game {
         const rect = win.getWindowProperties().windowRect;
         const disp = display.getDefaultDisplaySync();
         const pxPerVp = disp.densityPixels > 0 ? disp.densityPixels : 3;
-        this.screenW = rect.width / pxPerVp;
-        this.screenH = rect.height / pxPerVp;
+        this.applyLayoutSize(rect.width / pxPerVp, rect.height / pxPerVp);
         if (!this.sizeListenerBound) {
           this.sizeListenerBound = true;
           win.on('windowSizeChange', (size: window.Size) => {
-            const d = display.getDefaultDisplaySync();
-            const px = d.densityPixels > 0 ? d.densityPixels : 3;
-            this.screenW = size.width / px;
-            this.screenH = size.height / px;
+            // 去抖 150ms：全屏切换期间回调多次，稳定后一次更新
+            if (this.sizeDebounceId >= 0) {
+              clearTimeout(this.sizeDebounceId);
+            }
+            this.sizeDebounceId = setTimeout((): void => {
+              this.sizeDebounceId = -1;
+              const d = display.getDefaultDisplaySync();
+              const px = d.densityPixels > 0 ? d.densityPixels : 3;
+              this.applyLayoutSize(size.width / px, size.height / px);
+            }, 150);
           });
         }
       })
@@ -841,10 +987,16 @@ struct Game {
     if (event.type !== TouchType.Move) {
       return;
     }
-    const dx = touch.screenX - this.lastEditScreenX;
-    const dy = touch.screenY - this.lastEditScreenY;
+    // 屏幕位移 → 布局（内容）坐标系位移：横屏内容为竖屏窗口内顺时针
+    // 旋转 90° 呈现，逆变换 layoutDx = screenDy、layoutDy = -screenDx
+    const rawDx = touch.screenX - this.lastEditScreenX;
+    const rawDy = touch.screenY - this.lastEditScreenY;
     this.lastEditScreenX = touch.screenX;
     this.lastEditScreenY = touch.screenY;
+    const dx = this.isContentLandscape() ? rawDy : rawDx;
+    const dy = this.isContentLandscape() ? -rawDx : rawDy;
+    // 实际拖动过按键：标记本游戏布局已自定义（此后不再跟随全局布局）
+    this.padCustomized = true;
     this.applyEditDelta(group, dx, dy);
   }
 
@@ -856,10 +1008,9 @@ struct Game {
       return;
     }
     this.editDragGroup = -1; // 兜底清拖动状态
-    // 完成调整：保存按键布局（全局生效 + 每游戏存档）
+    // 完成调整：保存按键布局（仅当前游戏生效，每游戏存档）
     this.persistSettings();
-    this.persistGlobalPadLayout();
-    this.getUIContext().getPromptAction().showToast({ message: '按键布局已保存（全局生效）' });
+    this.showTip($r('app.string.game_pad_layout_saved'));
   }
 
   /** 当前屏幕方向对应的偏移存档（orientationMode=portrait → 竖屏那份，否则横屏） */
@@ -908,7 +1059,8 @@ struct Game {
   /** 持久化全部每游戏设置（按键布局、画面设置等）；横竖屏偏移各自落盘、互不影响 */
   private persistSettings(): void {
     this.syncActiveOffsetsFromState(); // 先把当前方向的活跃偏移写回对应存档
-    const settings: GameSettingsData = {      showPad: this.showPad,
+    const settings: GameSettingsData = {
+      showPad: this.showPad,
       autoLoadSlot: this.autoLoadSlot,
       orientation: this.orientationMode,
       swapPad: this.swapPad,
@@ -918,19 +1070,11 @@ struct Game {
       screenScale: this.screenScale,
       screenRatio: this.screenRatio,
       showFps: this.gameShowFps,
+      padCustomized: this.padCustomized,
       offsetsPortrait: this.offsetsPortrait,
       offsetsLandscape: this.offsetsLandscape,
     };
     saveGameSettings(getContext(this).filesDir, this.romTitle, settings);
-  }
-
-  /** 把横竖屏两份按键布局写回全局应用设置（全部游戏生效；先同步当前方向活跃偏移） */
-  private persistGlobalPadLayout(): void {
-    this.syncActiveOffsetsFromState();
-    const app = loadAppSettings(getContext(this).filesDir);
-    app.padOffsetsLandscape = this.offsetsLandscape;
-    app.padOffsetsPortrait = this.offsetsPortrait;
-    saveAppSettings(getContext(this).filesDir, app);
   }
 
   /** 应用屏幕与画面设置到原生渲染层（实时生效） */
@@ -938,8 +1082,8 @@ struct Game {
     retrohost.setDisplay(this.screenScale, ratioModeOf(this.screenRatio));
   }
 
-  /** 退出游戏：自动存档到默认槽位（槽 1，可在设置中更改/关闭）→
-   *  停止对局（原生层自动落盘 SRAM）→ 返回列表 */
+  /** 退出游戏：自动存档 → 停核 → 返回详情页 → 转场期间恢复系统栏/方向跟随。
+   *  窗口恒竖屏无转屏动画，退出即两竖屏页面间的普通转场，无旋转中间态。 */
   private exitGame(): void {
     if (this.autoLoadSlot >= 0) {
       try {
@@ -950,87 +1094,127 @@ struct Game {
     }
     retrohost.stop();
     router.back();
+    // 返回后恢复系统栏/退出全屏/方向跟随：详情页转场动画掩盖布局变化，
+    // 避免 Game 页可见时内容区缩小挤压游戏画面；留 200ms 让转场先启动
+    setTimeout((): void => {
+      this.restoreBars();
+    }, 200);
   }
 
-  /** 退出前确认弹窗：提示游戏进度将自动保存，防止误触丢失进度 */
+  /** 退出前确认弹层（页面内自绘：系统 AlertDialog 是窗口级组件，
+   *  不随页面内容旋转，横屏游戏时文字会躺倒） */
   private confirmExitGame(): void {
-    this.getUIContext().showAlertDialog({
-      title: '退出游戏',
-      message: '退出时会自动保存游戏进度，\n确定要退出吗？',
-      width: 360,
-      primaryButton: {
-        value: '继续游戏',
-        action: () => {
-        },
-      },
-      secondaryButton: {
-        value: '保存并退出',
-        fontColor: Color.Red,
-        action: () => {
-          this.exitGame();
-        },
-      },
-    });
+    this.showExitConfirm = true;
   }
 
-  /** 系统返回手势：拦截并弹窗确认退出（启动失败时直接返回） */
+  /** 系统返回手势：拦截并弹层确认退出（启动失败时直接返回） */
   onBackPress(): boolean {
     if (this.loadError !== '') {
       return false; // 启动失败页：无对局，无需确认
     }
     this.confirmExitGame();
-    return true; // 拦截手势，由弹窗决定是否退出
+    return true; // 拦截手势，由弹层决定是否退出
   }
 
-  /** 应用沉浸式全屏（隐藏状态栏与底部导航条）+ 屏幕方向（默认横屏） */
-  private applyImmersiveAndOrientation(): void {
-    // 默认（auto）横屏；设置指定竖屏时才用竖屏
-    let orientation = window.Orientation.LANDSCAPE;
-    if (this.orientationMode === 'portrait') {
-      orientation = window.Orientation.PORTRAIT;
-    }
+  /** 应用窗口级沉浸全屏（隐藏状态栏与底部导航条，画面铺满整屏）+ 锁定窗口竖屏：
+   *  窗口永不转屏（杜绝转屏动画与页面转场交叠闪烁），
+   *  横屏游戏由内容整体旋转 90° 呈现 */
+  private applyImmersive(): void {
     window.getLastWindow(getContext(this))
       .then((win: window.Window) => {
-        // 隐藏状态栏与底部多任务导航条，画面铺满全屏
+        // 布局切全屏的中间态露出窗口背景：预先设为游戏页黑底，进入无闪白
+        win.setWindowBackgroundColor('#000000');
+        // 禁用系统侧滑返回手势：游戏中边缘滑动易误触拖出返回预览动画干扰操作，
+        // 退出统一走页内退出按钮；物理返回键仍经 onBackPress 弹确认层
+        win.setGestureBackEnabled(false);
+        // 隐藏状态栏与底部多任务导航条，窗口全屏布局：画面铺满整屏（含原状态栏区域）
         win.setWindowLayoutFullScreen(true);
         win.setWindowSystemBarEnable([]);
-        win.setPreferredOrientation(orientation);
+        win.setPreferredOrientation(window.Orientation.PORTRAIT);
+        // 状态栏高度：隐藏成功后避让区为 0（竖屏浮层无需避让）；
+        // 个别设备隐藏失败时仍有高度，浮层照常避让
+        this.statusBarH = px2vp(win.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM).topRect.height);
       })
       .catch(() => {
-        // 全屏/方向设置失败不阻断游戏
+        // 全屏设置失败不阻断游戏
       });
   }
 
-  /** 切换横竖屏（立即生效并持久化到每游戏设置；两方向按键布局各自独立） */
+  /** 切换横竖屏内容（立即生效并持久化到每游戏设置；两方向按键布局各自独立）：
+   *  窗口方向不变，仅内容布局（尺寸互换 + 旋转 90°）切换，无转屏动画 */
   private toggleOrientation(): void {
     this.syncActiveOffsetsFromState(); // 先保存当前方向的未落盘编辑
     this.orientationMode = this.orientationMode === 'portrait' ? 'auto' : 'portrait';
     this.applyActiveOffsetsToState(); // 应用新方向的按键布局
-    this.applyImmersiveAndOrientation();
+    this.refreshScreenSize(); // 布局尺寸按新内容方向重算（宽高互换）
     this.persistSettings();
-    this.persistGlobalPadLayout(); // 切换方向前的编辑同步到全局布局
-    this.getUIContext().getPromptAction().showToast({
-      message: this.orientationMode === 'portrait' ? '已切换为竖屏' : '已切换为横屏',
-    });
+    this.showTip(this.orientationMode === 'portrait'
+      ? $r('app.string.game_switched_portrait')
+      : $r('app.string.game_switched_landscape'));
   }
 
-  /** 退出游戏：恢复系统栏显示与方向跟随系统 */
-  private restoreWindow(): void {
-    window.getLastWindow(getContext(this))
-      .then((win: window.Window) => {
-        win.setWindowLayoutFullScreen(false);
+  /** 返回后恢复系统栏与避让布局、方向跟随系统：在详情页转场期间执行，转场动画掩盖布局变化。
+   *  白闪根除：退出全屏布局收缩重绘的瞬间，状态栏区域短暂露出窗口背景——
+   *  将窗口背景设为详情页头部渐变顶色（GameDetail 经 AppStorage 传入），
+   *  露出的颜色与渐变无缝衔接，不再闪 page_background 浅灰白；
+   *  状态栏样式由 GameDetail onShown 的 setStatusBarTransparent 接管恢复 */
+  private restoreBars(): Promise<void> {
+    const headerTop = AppStorage.get<string>('detailHeaderTopColor') ?? '#387CDF';
+    return window.getLastWindow(getContext(this))
+      .then((win: window.Window): Promise<void> => {
+        win.setGestureBackEnabled(true); // 恢复系统侧滑返回手势
+        win.setWindowBackgroundColor(headerTop);
+        // 先恢复系统栏显示再退出全屏布局：退出时状态栏已就位
         win.setWindowSystemBarEnable(['status', 'navigation']);
-        win.setPreferredOrientation(window.Orientation.UNSPECIFIED);
+        win.setWindowLayoutFullScreen(false);
+        return win.setPreferredOrientation(window.Orientation.UNSPECIFIED);
       })
       .catch(() => {
+        // 恢复失败不阻断退出
       });
+  }
+
+  /** 用户已离开页面（aboutToDisappear 置位）：异步启动链路在 await 后中止，防止 stop 后再次拉起核心 */
+  private leavingPage: boolean = false;
+
+  /** 启动链路：初始化 → 画面设置 → 加载核心 → 加载 ROM → 开始运行。
+   *  启动完成后延时淡出遮罩，并按设置自动读档（槽位为空时不阻断游戏）。 */
+  private async launchGame(): Promise<void> {
+    try {
+      retrohost.init(getContext(this).filesDir);
+      this.applyScreenSettings();
+      if (!retrohost.loadCore(this.coreId)) {
+        throw new Error(CORE_LOAD_FAILED_MARK);
+      }
+      retrohost.loadRom(this.romPath); // 失败时原生层抛错，进入 catch
+      retrohost.start();
+      this.startFpsTimer(); // 帧率轮询（顶栏红色帧率显示）
+      // 遮罩延时淡出：与详情页启动遮罩视觉衔接，画面出现前不露出黑屏空窗
+      setTimeout((): void => {
+        this.tryHideBootMask();
+      }, 800);
+      // 启动后自动读档（默认槽 1；设置关闭或槽位为空时不阻断游戏）
+      if (this.autoLoadSlot >= 0) {
+        try {
+          retrohost.loadState(this.autoLoadSlot);
+          this.activeSlot = this.autoLoadSlot; // 当前进度对应槽位
+        } catch (error) {
+          // 自动读档失败（槽位为空等）不阻断游戏
+        }
+      }    } catch (error) {
+      const err = error as BusinessError;
+      this.loadError = err.message === CORE_LOAD_FAILED_MARK
+        ? $r('app.string.game_core_load_failed')
+        : err.message;
+      this.bootMaskOpacity = 0; // 启动失败：隐藏遮罩，露出失败页
+    }
   }
 
   aboutToAppear(): void {
     // 解析路由参数
     const params = router.getParams() as RouterParam;
     if (params === null || params === undefined) {
-      this.loadError = '页面参数缺失';
+      this.loadError = $r('app.string.game_missing_params');
       return;
     }
     this.romPath = params.romPath;
@@ -1055,51 +1239,69 @@ struct Game {
     this.screenRatio = settings.screenRatio;
     this.gameShowFps = settings.showFps;
     this.orientationMode = settings.orientation;
-    // 按键布局为全局设置（「我的」页「按键布局」统一调整；游戏内编辑也会写回全局）：
+    // 按键布局：游戏内编辑过的游戏（padCustomized）用每游戏自己的布局；
+    // 未自定义时跟随应用级全局布局（「我的 → 按键布局」页设置，对全部此类游戏生效）；
     // 横竖屏两份偏移（互不影响），应用当前方向的那份
-    this.offsetsPortrait = appSettings.padOffsetsPortrait;
-    this.offsetsLandscape = appSettings.padOffsetsLandscape;
-    this.applyActiveOffsetsToState();
-    this.applyImmersiveAndOrientation();
-    this.refreshScreenSize(); // 初始屏幕尺寸（编辑态拖拽钳制基准）
-
-    // 启动链路：初始化 → 画面设置 → 加载核心 → 加载 ROM → 开始运行
-    try {
-      retrohost.init(getContext(this).filesDir);
-      this.applyScreenSettings();
-      // 应用级画面滤镜（初始化后下发，原生层在下一帧生效）
-      retrohost.setScreenFilter(screenFilterIdOf(appSettings.screenFilter), appSettings.filterIntensity);
-      if (!retrohost.loadCore(this.coreId)) {
-        throw new Error('核心加载失败');
-      }
-      retrohost.loadRom(this.romPath); // 失败时原生层抛错，进入 catch
-      retrohost.start();
-      this.startFpsTimer(); // 帧率轮询（顶栏红色帧率显示）
-      // 启动后自动读档（默认槽 1；设置关闭或槽位为空时不阻断游戏）
-      if (this.autoLoadSlot >= 0) {
-        try {
-          retrohost.loadState(this.autoLoadSlot);
-          this.activeSlot = this.autoLoadSlot; // 当前进度对应槽位
-        } catch (error) {
-          // 自动读档失败（槽位为空等）不阻断游戏
-        }
-      }
-    } catch (error) {
-      const err = error as BusinessError;
-      this.loadError = err.message;
+    this.padCustomized = settings.padCustomized;
+    if (this.padCustomized) {
+      this.offsetsPortrait = settings.offsetsPortrait;
+      this.offsetsLandscape = settings.offsetsLandscape;
+    } else {
+      this.offsetsPortrait = appSettings.padOffsetsPortrait;
+      this.offsetsLandscape = appSettings.padOffsetsLandscape;
     }
+    this.applyActiveOffsetsToState();
+    // 声明状态栏所有权归本页：GameDetail onHidden 检测此标志跳过默认样式恢复，
+    // 避免其异步恢复链路晚到覆盖本页"透明底+白图标"设置（异步竞态）
+    AppStorage.setOrCreate('gameStatusBarOwned', true);
+    this.applyImmersive();
+    this.refreshScreenSize(); // 初始布局尺寸（编辑态拖拽钳制基准）
+
+    // 启动链路（异步：PPSSPP 首次运行需解压核心资源）
+    this.launchGame();
   }
 
   aboutToDisappear(): void {
     // 停止帧率轮询
     this.stopFpsTimer();
+    // 清理窗口尺寸去抖与提示条定时器
+    if (this.sizeDebounceId >= 0) {
+      clearTimeout(this.sizeDebounceId);
+      this.sizeDebounceId = -1;
+    }
+    if (this.tipTimerId >= 0) {
+      clearTimeout(this.tipTimerId);
+      this.tipTimerId = -1;
+    }
+    // 离开页面：异步启动链路在资源等待后中止
+    this.leavingPage = true;
     // 离开页面兜底停止（正常路径已在 exitGame 停止，重复调用幂等安全）
     retrohost.stop();
-    // 恢复系统栏显示与屏幕方向跟随系统
-    this.restoreWindow();
+    // 恢复系统栏、非全屏与方向跟随（兜底：正常退出路径已在
+    // exitGame 返回后恢复，此处仅覆盖异常退出场景）
+    this.restoreBars();
+    // 状态栏所有权交还：GameDetail 返回/跳转其他页面时恢复默认样式
+    AppStorage.setOrCreate('gameStatusBarOwned', false);
   }
 
-  /** 面板关闭时复位滑杆调节态（防止拖动被中断导致面板停留在隐藏态） */
+  /** 页面完全显示后兜底重申沉浸样式（幂等）：压过 GameDetail onHidden
+   *  可能晚到的异步状态栏恢复，确保状态栏恒为透明底+白图标 */
+  onPageShow(): void {
+    if (this.romPath !== '') {
+      this.applyImmersive();
+    }
+  }
+
+  /** 互斥打开浮层：设置面板 / 即时存档弹窗 / 编辑按键悬浮面板
+   *  三者同一时间只显示一个，打开其一关闭其余 */
+  private openExclusive(which: string): void {
+    this.showSettingsPanel = which === 'settings';
+    this.showSlotDialog = which === 'slots';
+    this.showPadEditPanel = which === 'padEdit';
+  }
+
+  /** 面板关闭时复位滑杆调节态（防止拖动被中断导致面板停留在隐藏态）；
+   *  浮层互斥由 openExclusive 统一管理，此处不再联动关闭其它浮层 */
   @Monitor('showSettingsPanel')
   onPanelVisibleChange(): void {
     if (!this.showSettingsPanel) {
@@ -1150,6 +1352,26 @@ struct Game {
     }
   }
 
+  /** ABXY 面键标签：PSP 核心显示 PS 原生符号（A=○ B=× X=△ Y=□），其余核心显示字母。
+   *  PSP 游戏内"按 OK/确定"提示即确认键 ○（A 键位），显示符号让用户直接对应 */
+  private faceLabel(letter: string): string {
+    if (this.coreId !== 'ppsspp') {
+      return letter;
+    }
+    switch (letter) {
+      case 'A':
+        return '○';
+      case 'B':
+        return '×';
+      case 'X':
+        return '△';
+      case 'Y':
+        return '□';
+      default:
+        return letter;
+    }
+  }
+
   /** 虚拟手柄公共层：方向键组、开始/选择、A/B/X/Y 全部为本容器的直接子节点，
    *  即同一显示层级；编辑态拖动中的元素 zIndex 临时置顶，避免层叠遮挡不一致。
    *  各元素用 position+markAnchor 锚定基准位，translate 叠加用户自定义偏移 */
@@ -1172,7 +1394,7 @@ struct Game {
 
       // —— 开始（胶囊形，编辑模式可单独拖动） ——
       Stack() {
-        Text('开始')
+        Text($r('app.string.game_start'))
           .fontSize(11)
           .fontColor(Color.White)
       }
@@ -1203,7 +1425,7 @@ struct Game {
 
       // —— 选择（胶囊形，编辑模式可单独拖动） ——
       Stack() {
-        Text('选择')
+        Text($r('app.string.game_select'))
           .fontSize(11)
           .fontColor(Color.White)
       }
@@ -1234,7 +1456,7 @@ struct Game {
 
       // —— ABXY 菱形（X 上 / Y 左 / A 右 / B 下；编辑模式可单独拖动） ——
       // 组中心贴屏幕左右边缘（边距 15vp，swapPad 时贴左侧）；菱形内偏移 ±(160/3)*padScale
-      PadButton({ labelText: 'X', buttonDiameter: 52 * this.padScale,
+      PadButton({ labelText: this.faceLabel('X'), buttonDiameter: 52 * this.padScale,
         editable: this.editMode,
         onButtonTouch: (down: boolean) => this.touchPadButton(PAD_X, down),
         onDragTouch: (event: TouchEvent) => this.handleEditTouch(event, 5) })
@@ -1243,7 +1465,7 @@ struct Game {
         .translate({ x: this.padXDx, y: this.padXDy })
         .zIndex(this.isEditTop(5) ? 100 : 1)
 
-      PadButton({ labelText: 'Y', buttonDiameter: 52 * this.padScale,
+      PadButton({ labelText: this.faceLabel('Y'), buttonDiameter: 52 * this.padScale,
         editable: this.editMode,
         onButtonTouch: (down: boolean) => this.touchPadButton(PAD_Y, down),
         onDragTouch: (event: TouchEvent) => this.handleEditTouch(event, 6) })
@@ -1252,7 +1474,7 @@ struct Game {
         .translate({ x: this.padYDx, y: this.padYDy })
         .zIndex(this.isEditTop(6) ? 100 : 1)
 
-      PadButton({ labelText: 'A', buttonDiameter: 52 * this.padScale,
+      PadButton({ labelText: this.faceLabel('A'), buttonDiameter: 52 * this.padScale,
         editable: this.editMode,
         onButtonTouch: (down: boolean) => this.touchPadButton(PAD_A, down),
         onDragTouch: (event: TouchEvent) => this.handleEditTouch(event, 3) })
@@ -1261,7 +1483,7 @@ struct Game {
         .translate({ x: this.padADx, y: this.padADy })
         .zIndex(this.isEditTop(3) ? 100 : 1)
 
-      PadButton({ labelText: 'B', buttonDiameter: 52 * this.padScale,
+      PadButton({ labelText: this.faceLabel('B'), buttonDiameter: 52 * this.padScale,
         editable: this.editMode,
         onButtonTouch: (down: boolean) => this.touchPadButton(PAD_B, down),
         onDragTouch: (event: TouchEvent) => this.handleEditTouch(event, 4) })
@@ -1287,7 +1509,7 @@ struct Game {
     .justifyContent(FlexAlign.Center)
     .backgroundColor('rgba(0,0,0,0.35)')
     .borderRadius(12)
-    .border({ width: 1, color: 'rgba(255,255,255,0.6)' })
+    .border({ width: 1, color: '#FFD54F' }) // 与按键编辑态描边同色
     .onTouch((event: TouchEvent) => {
       this.handleEditTouch(event, group);
     })
@@ -1295,7 +1517,7 @@ struct Game {
 
   /** 面板小节标题 */
   @Builder
-  private panelSection(title: string) {
+  private panelSection(title: ResourceStr) {
     Text(title)
       .fontSize(12)
       .fontWeight(FontWeight.Bold)
@@ -1306,7 +1528,7 @@ struct Game {
 
   /** 面板列表项 */
   @Builder
-  private panelItem(label: string, fontColor: ResourceColor, onTap: () => void) {
+  private panelItem(label: ResourceStr, fontColor: ResourceColor, onTap: () => void) {
     Text(label)
       .fontSize(14)
       .fontColor(fontColor)
@@ -1318,27 +1540,33 @@ struct Game {
       })
   }
 
-  /** 存/读档槽位按钮：槽号 + 保存时间/空槽位，高亮当前进度所在槽位 */
+  /** 存/读档槽位按钮：槽号 + 保存时间/空槽位，高亮当前进度所在槽位；
+   *  长按删除该槽存档（清理坏档入口） */
   @Builder
   private slotCell(slot: number, isSave: boolean) {
-    Column({ space: 3 }) {
-      Row({ space: 5 }) {
-        Text(`槽 ${slot + 1}`)
-          .fontSize(14)
+    Column({ space: 2 }) {
+      Row({ space: 4 }) {
+        Text($r('app.string.game_slot_n', slot + 1))
+          .fontSize(12)
           .fontWeight(this.activeSlot === slot ? FontWeight.Bold : FontWeight.Normal)
           .fontColor(this.activeSlot === slot ? $r('app.color.accent_primary') : $r('app.color.text_primary'))
         if (this.activeSlot === slot) {
-          Text('当前')
-            .fontSize(10)
+          Text($r('app.string.game_current'))
+            .fontSize(9)
             .fontColor($r('app.color.accent_primary'))
+        }
+        if (this.slotHasSave[slot]) {
+          Text($r('app.string.game_long_press_delete'))
+            .fontSize(9)
+            .fontColor($r('app.color.text_secondary'))
         }
       }
       Text(this.slotTimeLabels[slot])
-        .fontSize(11)
+        .fontSize(10)
         .fontColor($r('app.color.text_secondary'))
     }
     .width('100%')
-    .padding({ top: 9, bottom: 9 })
+    .padding({ top: 6, bottom: 6 })
     .borderRadius(10)
     .backgroundColor(this.activeSlot === slot ? $r('app.color.page_background') : Color.Transparent)
     .border({
@@ -1346,12 +1574,22 @@ struct Game {
       color: this.activeSlot === slot ? $r('app.color.accent_primary') : $r('app.color.divider_color'),
     })
     .onClick(() => {
+      // 长按删除后的抬手点击忽略（避免误触存/读档）
+      if (Date.now() - this.lastDeleteAt < 800) {
+        return;
+      }
       if (isSave) {
         this.saveToSlot(slot);
       } else {
         this.loadFromSlot(slot);
       }
     })
+    .gesture(LongPressGesture({ repeat: false })
+      .onAction(() => {
+        if (this.slotHasSave[slot]) {
+          this.deleteSlotSave(slot);
+        }
+      }))
   }
 
   /** 右侧设置面板：从右侧滑入（即时存档/读档/屏幕与画面/编辑按键/操作） */
@@ -1373,7 +1611,7 @@ struct Game {
       Column() {
         // 标题栏（拖动滑杆预览时隐藏）
         Row() {
-          Text('设置')
+          Text($r('app.string.game_settings'))
             .fontSize(17)
             .fontWeight(FontWeight.Bold)
             .fontColor($r('app.color.text_primary'))
@@ -1393,39 +1631,57 @@ struct Game {
 
         Scroll() {
           Column() {
-            // —— 即时存档 / 读档（左右并列，含槽位存档状态与当前槽位标识；拖动滑杆预览时隐藏但保留占位） ——
+            // —— 即时存档 + 编辑按键位置（按钮形态：上文字下图标；点击各弹存/读档与按键编辑弹窗）——
+            // （拖动滑杆预览时隐藏但保留占位）
             Column() {
-              this.panelSection('即时存档 / 读档')
               Row({ space: 10 }) {
-                Column({ space: 6 }) {
-                  Text('存档')
-                    .fontSize(12)
-                    .fontColor($r('app.color.text_secondary'))
-                    .width('100%')
-                    .textAlign(TextAlign.Start)
-                  this.slotCell(0, true)
-                  this.slotCell(1, true)
-                  this.slotCell(2, true)
+                Column({ space: 5 }) {
+                  Text($r('app.string.game_instant_save_load'))
+                    .fontSize(14)
+                    .fontWeight(FontWeight.Bold)
+                    .fontColor($r('app.color.text_primary'))
+                  Text('💾')
+                    .fontSize(24)
+                    .lineHeight(26)
                 }
                 .layoutWeight(1)
+                .height(76)
+                .justifyContent(FlexAlign.Center)
+                .borderRadius(12)
+                .backgroundColor($r('app.color.divider_color'))
+                .onClick(() => {
+                  this.refreshSlotStates(); // 打开弹窗前刷新各槽位存档状态
+                  this.openExclusive('slots');
+                })
 
-                Column({ space: 6 }) {
-                  Text('读档')
-                    .fontSize(12)
-                    .fontColor($r('app.color.text_secondary'))
-                    .width('100%')
-                    .textAlign(TextAlign.Start)
-                  this.slotCell(0, false)
-                  this.slotCell(1, false)
-                  this.slotCell(2, false)
+                Column({ space: 5 }) {
+                  Text($r('app.string.game_edit_buttons'))
+                    .fontSize(14)
+                    .fontWeight(FontWeight.Bold)
+                    .fontColor($r('app.color.text_primary'))
+                  Text('🎮')
+                    .fontSize(24)
+                    .lineHeight(26)
                 }
                 .layoutWeight(1)
+                .height(76)
+                .justifyContent(FlexAlign.Center)
+                .borderRadius(12)
+                .backgroundColor($r('app.color.divider_color'))
+                .onClick(() => {
+                  // 互斥关闭设置面板/即时存档弹窗，打开悬浮编辑面板（与手柄同层，非模态）
+                  this.openExclusive('padEdit');
+                  if (!this.editMode) {
+                    this.toggleEditMode(); // 直接进入编辑模式：立即可拖动按键调整位置
+                  }
+                })
               }
               .width('100%')
+              .margin({ top: 12 })
               .alignItems(VerticalAlign.Top)
 
               // —— 屏幕与画面（小节标题与比例选项；拖动滑杆预览时隐藏） ——
-              this.panelSection('屏幕与画面')
+              this.panelSection($r('app.string.game_screen_and_display'))
               Row({ space: 8 }) {
                 ForEach(RATIO_OPTIONS, (opt: RatioOption) => {
                   Text(opt.label)
@@ -1441,7 +1697,7 @@ struct Game {
                       this.applyScreenSettings();
                       this.persistSettings();
                     })
-              }, (opt: RatioOption) => opt.value)
+                }, (opt: RatioOption) => opt.value)
               }
               .width('100%')
             }
@@ -1450,7 +1706,7 @@ struct Game {
             .visibility(this.adjustKind === 0 ? Visibility.Visible : Visibility.Hidden)
 
             Row() {
-              Text('画面大小')
+              Text($r('app.string.game_screen_size'))
                 .fontSize(13)
                 .fontColor($r('app.color.text_primary'))
                 .width(60)
@@ -1488,104 +1744,9 @@ struct Game {
             .margin({ top: 8 })
             .visibility(this.adjustKind === 0 || this.adjustKind === 1 ? Visibility.Visible : Visibility.Hidden)
 
-            // —— 按键统一大小（实时预览，松手保存） ——
-            Row() {
-              Text('按键大小')
-                .fontSize(13)
-                .fontColor($r('app.color.text_primary'))
-                .width(60)
-                .visibility(this.adjustKind === 2 ? Visibility.Hidden : Visibility.Visible)
-              Row() {
-                Slider({ value: this.padScale, min: 0.7, max: 1.4, step: 0.05 })
-                  .layoutWeight(1)
-                  .onChange((value: number, mode: SliderChangeMode) => {
-                    if (mode === SliderChangeMode.Begin || mode === SliderChangeMode.Moving) {
-                      this.adjustKind = 2; // 拖动中：隐藏面板背景与其它元素
-                    }
-                    this.padScale = value;
-                    if (mode === SliderChangeMode.End) {
-                      this.adjustKind = 0;
-                      this.persistSettings();
-                    }
-                    if (mode === SliderChangeMode.Click) {
-                      this.adjustKind = 0;
-                    }
-                  })
-              }
-              .layoutWeight(1)
-              .padding({ left: 6, right: 6 })
-              .borderRadius(18)
-              .backgroundColor(this.adjustKind === 2 ? Color.White : Color.Transparent) // 总长背景
-              Text(`${Math.round(this.padScale * 100)}%`)
-                .fontSize(12)
-                .fontColor($r('app.color.text_secondary'))
-                .width(44)
-                .textAlign(TextAlign.End)
-                .visibility(this.adjustKind === 2 ? Visibility.Hidden : Visibility.Visible)
-            }
-            .width('100%')
-            .margin({ top: 6 })
-            .visibility(this.adjustKind === 0 || this.adjustKind === 2 ? Visibility.Visible : Visibility.Hidden)
-
-            // —— 按键透明度（实时预览，松手保存） ——
-            Row() {
-              Text('按键透明度')
-                .fontSize(13)
-                .fontColor($r('app.color.text_primary'))
-                .width(60)
-                .visibility(this.adjustKind === 3 ? Visibility.Hidden : Visibility.Visible)
-              Row() {
-                Slider({ value: this.padOpacity, min: 0.15, max: 1.0, step: 0.05 })
-                  .layoutWeight(1)
-                  .onChange((value: number, mode: SliderChangeMode) => {
-                    if (mode === SliderChangeMode.Begin || mode === SliderChangeMode.Moving) {
-                      this.adjustKind = 3; // 拖动中：隐藏面板背景与其它元素
-                    }
-                    this.padOpacity = value;
-                    if (mode === SliderChangeMode.End) {
-                      this.adjustKind = 0;
-                      this.persistSettings();
-                    }
-                    if (mode === SliderChangeMode.Click) {
-                      this.adjustKind = 0;
-                    }
-                  })
-              }
-              .layoutWeight(1)
-              .padding({ left: 6, right: 6 })
-              .borderRadius(18)
-              .backgroundColor(this.adjustKind === 3 ? Color.White : Color.Transparent) // 总长背景
-              Text(`${Math.round(this.padOpacity * 100)}%`)
-                .fontSize(12)
-                .fontColor($r('app.color.text_secondary'))
-                .width(44)
-                .textAlign(TextAlign.End)
-                .visibility(this.adjustKind === 3 ? Visibility.Hidden : Visibility.Visible)
-            }
-            .width('100%')
-            .margin({ top: 6 })
-            .visibility(this.adjustKind === 0 || this.adjustKind === 3 ? Visibility.Visible : Visibility.Hidden)
-
-            // —— 摇杆控制方向（摇杆/十字键切换） ——
-            Row() {
-              Text('摇杆控制方向')
-                .fontSize(13)
-                .fontColor($r('app.color.text_primary'))
-                .layoutWeight(1)
-              Toggle({ type: ToggleType.Switch, isOn: this.useStick })
-                .selectedColor($r('app.color.accent_primary'))
-                .onChange((isOn: boolean) => {
-                  this.useStick = isOn;
-                  this.persistSettings();
-                })
-            }
-            .width('100%')
-            .margin({ top: 8 })
-            .visibility(this.adjustKind === 0 ? Visibility.Visible : Visibility.Hidden)
-
             // —— 帧率显示（仅本游戏；全局开关在设置页，单游戏关闭不影响其它游戏） ——
             Row() {
-              Text('帧率显示')
+              Text($r('app.string.game_fps_display'))
                 .fontSize(13)
                 .fontColor($r('app.color.text_primary'))
                 .layoutWeight(1)
@@ -1599,56 +1760,6 @@ struct Game {
             .width('100%')
             .margin({ top: 8 })
             .visibility(this.adjustKind === 0 ? Visibility.Visible : Visibility.Hidden)
-
-            // —— 编辑按键（拖动滑杆预览时隐藏但保留占位） ——
-            Column() {
-              this.panelSection('编辑按键')
-              Text(this.groupEditDrag
-                ? '整组调整：方向键/摇杆、开始/选择、A/B/X/Y 各自作为整组拖动'
-                : '单独调整：拖动方向键、开始/选择、A/B/X/Y 中的单个按键')
-                .fontSize(11)
-                .fontColor($r('app.color.text_secondary'))
-                .width('100%')
-              Row() {
-                Text('整组位置调整')
-                  .fontSize(13)
-                  .fontColor($r('app.color.text_primary'))
-                  .layoutWeight(1)
-                Toggle({ type: ToggleType.Switch, isOn: this.groupEditDrag })
-                  .selectedColor($r('app.color.accent_primary'))
-                  .onChange((isOn: boolean) => {
-                    this.groupEditDrag = isOn;
-                  })
-              }
-              .width('100%')
-              .margin({ top: 8 })
-              Button(this.editMode ? '完成编辑' : '编辑按键位置')
-                .fontSize(14)
-                .width('100%')
-                .height(40)
-                .margin({ top: 6 })
-                .borderRadius(12)
-                .backgroundColor($r('app.color.accent_primary'))
-                .fontColor(Color.White)
-                .onClick(() => {
-                  this.toggleEditMode();
-                  this.showSettingsPanel = false; // 关闭面板便于拖动按键
-                })
-              Button('重置按键位置')
-                .fontSize(14)
-                .width('100%')
-                .height(40)
-                .margin({ top: 8 })
-                .borderRadius(12)
-                .backgroundColor($r('app.color.divider_color'))
-                .fontColor($r('app.color.text_primary'))
-                .onClick(() => {
-                  this.resetPadLayout();
-                })
-            }
-            .width('100%')
-            .alignItems(HorizontalAlign.Start)
-            .visibility(this.adjustKind === 0 ? Visibility.Visible : Visibility.Hidden)
           }
           .width('100%')
           .alignItems(HorizontalAlign.Start)
@@ -1660,7 +1771,8 @@ struct Game {
       }
       .width(300)
       .height('100%')
-      .padding({ left: 16, right: 16, top: 14, bottom: 20 })
+      // 竖屏内容：面板顶部下移避让常显状态栏图标
+      .padding({ left: 16, right: 16, top: this.isPortrait() ? this.statusBarH + 14 : 14, bottom: 20 })
       .backgroundColor(this.adjustKind === 0 ? $r('app.color.card_background') : Color.Transparent)
       .transition(TransitionEffect.translate({ x: 320 })
         .animation({ duration: 220, curve: Curve.FastOutSlowIn }))
@@ -1669,12 +1781,241 @@ struct Game {
     .height('100%')
   }
 
+  /** 即时存档/读档弹窗：设置面板「即时存档」按钮点开（页面内自绘，随内容方向旋转）。
+   *  存档/读档左右两列，各含 10 个槽位（复用 slotCell：点击存/读档、长按删除） */
+  @Builder
+  private slotDialog() {
+    Column() {
+      Column() {
+        // 标题栏
+        Row() {
+          Text($r('app.string.game_instant_save_load'))
+            .fontSize(15)
+            .fontWeight(FontWeight.Bold)
+            .fontColor($r('app.color.text_primary'))
+            .layoutWeight(1)
+          Text('✕')
+            .fontSize(14)
+            .fontColor($r('app.color.text_secondary'))
+            .width(28)
+            .height(28)
+            .textAlign(TextAlign.Center)
+            .onClick(() => {
+              this.showSlotDialog = false;
+            })
+        }
+        .width('100%')
+
+        // 存/读档两列（可滚动；小屏/横屏内容下槽位滚动查看）
+        Scroll() {
+          Row({ space: 8 }) {
+            Column({ space: 4 }) {
+              Text($r('app.string.game_save'))
+                .fontSize(11)
+                .fontColor($r('app.color.text_secondary'))
+                .width('100%')
+                .textAlign(TextAlign.Start)
+              ForEach(this.slotIndexList, (slot: number) => {
+                this.slotCell(slot, true)
+              }, (slot: number) => `save${slot}`)
+            }
+            .layoutWeight(1)
+
+            Column({ space: 4 }) {
+              Text($r('app.string.game_load'))
+                .fontSize(11)
+                .fontColor($r('app.color.text_secondary'))
+                .width('100%')
+                .textAlign(TextAlign.Start)
+              ForEach(this.slotIndexList, (slot: number) => {
+                this.slotCell(slot, false)
+              }, (slot: number) => `load${slot}`)
+            }
+            .layoutWeight(1)
+          }
+          .width('100%')
+          .alignItems(VerticalAlign.Top)
+        }
+        .layoutWeight(1)
+        .width('100%')
+        .margin({ top: 6 })
+        .scrollBar(BarState.Off)
+        .align(Alignment.Top)
+      }
+      .width(320)
+      .constraintSize({ maxHeight: '70%' })
+      .padding({ left: 16, right: 16, top: 14, bottom: 14 })
+      .borderRadius(16)
+      .backgroundColor($r('app.color.card_background'))
+      .onClick(() => {
+        // 拦截冒泡：点卡片不触发外层遮罩关闭
+      })
+      // 卡片弹入/收起：透明度 + 缩放（0.92→1），系统弹窗式手感
+      .transition(TransitionEffect.OPACITY
+        .combine(TransitionEffect.scale({ x: 0.92, y: 0.92 }))
+        .animation({ duration: 220, curve: Curve.FastOutSlowIn }))
+    }
+    .width('100%')
+    .height('100%')
+    .justifyContent(FlexAlign.Start)
+    .alignItems(HorizontalAlign.Center)
+    // 竖屏内容：弹窗顶部下移避让常显状态栏图标
+    .padding({ top: this.isPortrait() ? this.statusBarH + 8 : 8 })
+    .backgroundColor('rgba(0,0,0,0.6)')
+    .onClick(() => {
+      this.showSlotDialog = false; // 点遮罩关闭
+    })
+    // 遮罩单独渐变（与卡片缩放解耦，各自节奏）
+    .transition(TransitionEffect.OPACITY.animation({ duration: 200, curve: Curve.EaseOut }))
+  }
+
+  /** 编辑按键位置悬浮面板：设置面板「编辑按键位置」按钮点开。
+   *  与虚拟手柄同层级的悬浮布局（非模态、无遮罩，build Stack 中注册于手柄层之后），
+   *  显示时可直接拖动按键实时调整位置；悬浮于屏幕顶部居中，不遮挡底部手柄。
+   *  紧凑布局：按键大小/透明度滑杆（拖动实时预览手柄）、摇杆控制方向与整组位置调整并列、
+   *  重置与编辑/完成按钮并列。点击「编辑按键布局」切换编辑模式且面板保持显示 */
+  @Builder
+  private padEditPanel() {
+    Column({ space: 6 }) {
+      // —— 按键大小（拖动实时预览手柄，松手保存） ——
+      Row({ space: 8 }) {
+        Text($r('app.string.game_button_size'))
+          .fontSize(12)
+          .fontColor($r('app.color.text_primary'))
+          .width(58)
+        Row() {
+          Slider({ value: this.padScale, min: 0.7, max: 1.4, step: 0.05 })
+            .layoutWeight(1)
+            .onChange((value: number, mode: SliderChangeMode) => {
+              this.padScale = value;
+              if (mode === SliderChangeMode.End) {
+                this.persistSettings();
+              }
+            })
+        }
+        .layoutWeight(1)
+        .padding({ left: 6, right: 6 })
+        .borderRadius(18)
+        Text(`${Math.round(this.padScale * 100)}%`)
+          .fontSize(11)
+          .fontColor($r('app.color.text_secondary'))
+          .width(36)
+          .textAlign(TextAlign.End)
+      }
+      .width('100%')
+
+      // —— 按键透明度（拖动实时预览手柄，松手保存） ——
+      Row({ space: 8 }) {
+        Text($r('app.string.game_button_opacity'))
+          .fontSize(12)
+          .fontColor($r('app.color.text_primary'))
+          .width(58)
+        Row() {
+          Slider({ value: this.padOpacity, min: 0.15, max: 1.0, step: 0.05 })
+            .layoutWeight(1)
+            .onChange((value: number, mode: SliderChangeMode) => {
+              this.padOpacity = value;
+              if (mode === SliderChangeMode.End) {
+                this.persistSettings();
+              }
+            })
+        }
+        .layoutWeight(1)
+        .padding({ left: 6, right: 6 })
+        .borderRadius(18)
+        Text(`${Math.round(this.padOpacity * 100)}%`)
+          .fontSize(11)
+          .fontColor($r('app.color.text_secondary'))
+          .width(36)
+          .textAlign(TextAlign.End)
+      }
+      .width('100%')
+
+      // —— 摇杆控制方向 + 整组位置调整（一行并列） ——
+      Row({ space: 14 }) {
+        Row({ space: 6 }) {
+          Text($r('app.string.game_stick_direction'))
+            .fontSize(12)
+            .fontColor($r('app.color.text_primary'))
+            .layoutWeight(1)
+          Toggle({ type: ToggleType.Switch, isOn: this.useStick })
+            .selectedColor($r('app.color.accent_primary'))
+            .onChange((isOn: boolean) => {
+              this.useStick = isOn;
+              this.persistSettings();
+            })
+        }
+        .layoutWeight(1)
+
+        Row({ space: 6 }) {
+          Text($r('app.string.game_group_adjust'))
+            .fontSize(12)
+            .fontColor($r('app.color.text_primary'))
+            .layoutWeight(1)
+          Toggle({ type: ToggleType.Switch, isOn: this.groupEditDrag })
+            .selectedColor($r('app.color.accent_primary'))
+            .onChange((isOn: boolean) => {
+              this.groupEditDrag = isOn;
+            })
+        }
+        .layoutWeight(1)
+      }
+      .width('100%')
+
+      // —— 重置按键位置 + 编辑按键/完成编辑（一行并列） ——
+      Row({ space: 10 }) {
+        Button($r('app.string.game_reset_button_layout'))
+          .fontSize(12)
+          .layoutWeight(1)
+          .height(34)
+          .borderRadius(10)
+          .backgroundColor($r('app.color.divider_color'))
+          .fontColor($r('app.color.text_primary'))
+          .onClick(() => {
+            this.resetPadLayout();
+          })
+
+        Button(this.editMode
+          ? $r('app.string.game_finish_editing')
+          : $r('app.string.game_edit_button_layout'))
+          .fontSize(12)
+          .layoutWeight(1)
+          .height(34)
+          .borderRadius(10)
+          .backgroundColor($r('app.color.accent_primary'))
+          .fontColor(Color.White)
+          .onClick(() => {
+            // 切换编辑模式；面板无关闭按钮，完成编辑时一并收起面板
+            this.toggleEditMode();
+            if (!this.editMode) {
+              this.showPadEditPanel = false;
+            }
+          })
+      }
+      .width('100%')
+    }
+    .width(320)
+    .padding({ left: 14, right: 14, top: 10, bottom: 10 })
+    .borderRadius(14)
+    .backgroundColor($r('app.color.card_background'))
+    .border({ width: 1, color: $r('app.color.divider_color') })
+    // 悬浮于屏幕顶部居中（与手柄同层级注册，不遮挡底部手柄，可边显示边拖动按键）；
+    // 竖屏内容：下移避让常显状态栏图标
+    .position({ x: '50%', y: this.isPortrait() ? this.statusBarH + 8 : 8 })
+    .markAnchor({ x: '50%', y: 0 })
+    // 面板浮现/收起：透明度 + 缩放（0.94→1）
+    .transition(TransitionEffect.OPACITY
+      .combine(TransitionEffect.scale({ x: 0.94, y: 0.94 }))
+      .animation({ duration: 200, curve: Curve.FastOutSlowIn }))
+  }
+
   build() {
     // 显示层级（自下而上）：③ 游戏画面 → ② 顶栏（返回/标题/暂停）+ ⚙ 设置按钮
-    // → ① 虚拟手柄（方向键/摇杆、开始/选择、A/B/X/Y）→ 弹层（暂停/错误/设置面板）
-    // 竖屏：画面区置顶（4:3），手柄层上移至画面下方；横屏：画面铺满、手柄贴底
+    // → ① 虚拟手柄（方向键/摇杆、开始/选择、A/B/X/Y）→ 弹层（暂停/错误/提示/退出确认/设置面板）
+    // 竖屏内容：画面区置顶（4:3），手柄层上移至画面下方；横屏内容：画面铺满、手柄贴底
+    // （横屏内容在竖屏窗口内整体旋转 90° 呈现，布局坐标系宽高与窗口互换）
     Stack({ alignContent: this.isPortrait() ? Alignment.TopStart : Alignment.BottomStart }) {
-      // ---------- 第三层：游戏画面（竖屏置顶：距顶 100vp 的 4:3 区域；横屏铺满全屏） ----------
+      // ---------- 第三层：游戏画面（竖屏内容置顶：距顶 100vp 的 4:3 区域；横屏内容铺满全屏） ----------
       XComponent({ id: 'gameSurface', type: XComponentType.SURFACE, libraryname: 'retrohost' })
         .width('100%')
         .height(this.isPortrait() ? this.portraitVideoH() : '100%')
@@ -1684,31 +2025,6 @@ struct Game {
       // ---------- 第二层：顶栏（返回 / 标题 / 暂停），悬浮于画面之上 ----------
       // ---------- 第二层：右侧悬浮设置按钮（与顶栏同层，位于手柄之下） ----------
       Row({ space: 8 }) {
-        // Text('‹')
-        //   .fontSize(26)
-        //   .fontColor(Color.White)
-        //   .width(36)
-        //   .textAlign(TextAlign.Center)
-        //   .onClick(() => {
-        //     this.exitGame();
-        //   })
-        // Text(this.romTitle)
-        //   .fontSize(15)
-        //   .maxLines(1)
-        //   .textOverflow({ overflow: TextOverflow.Ellipsis })
-        //   .fontColor(Color.White)
-        //   .layoutWeight(1)
-
-        // Text(this.paused ? '继续' : '暂停')
-        //   .fontSize(13)
-        //   .fontColor(Color.White)
-        //   .padding({ left: 10, right: 10, top: 6, bottom: 6 })
-        //   .borderRadius(14)
-        //   .backgroundColor('rgba(255,255,255,0.18)')
-        //   .onClick(() => {
-        //     this.togglePause();
-        //   })
-
         // 游戏帧率显示（红色字体；全局开关关闭或本游戏关闭时隐藏）
         Text(this.fpsText)
           .fontSize(13)
@@ -1721,19 +2037,21 @@ struct Game {
 
         Blank()
 
-        Text('完成编辑')
-          .fontSize(13)
-          .fontColor(Color.White)
-          .padding({ left: 10, right: 10, top: 6, bottom: 6 })
-          .borderRadius(14)
-          .backgroundColor('rgba(255,255,255,0.18)')
-          .visibility(this.editMode ? Visibility.Visible : Visibility.Hidden)
-          .onClick(()=>{
-            this.toggleEditMode();
-          })
+        // Text($r('app.string.game_finish_editing'))
+        //   .fontSize(13)
+        //   .fontColor(Color.White)
+        //   .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+        //   .borderRadius(14)
+        //   .backgroundColor('rgba(255,255,255,0.18)')
+        //   .visibility(this.editMode ? Visibility.Visible : Visibility.Hidden)
+        //   .onClick(()=>{
+        //     this.toggleEditMode();
+        //   })
 
         // 横竖屏切换：点击在横屏/竖屏间切换（立即生效并持久化）
-        Text(this.orientationMode === 'portrait' ? '横屏' : '竖屏')
+        Text(this.orientationMode === 'portrait'
+          ? $r('app.string.game_landscape')
+          : $r('app.string.game_portrait'))
           .fontSize(13)
           .fontColor(Color.White)
           .padding({ left: 10, right: 10, top: 6, bottom: 6 })
@@ -1743,7 +2061,7 @@ struct Game {
             this.toggleOrientation();
           })
 
-        Text('设置')
+        Text($r('app.string.game_settings'))
           .fontSize(13)
           .fontColor(Color.White)
           .padding({ left: 10, right: 10, top: 6, bottom: 6 })
@@ -1751,9 +2069,9 @@ struct Game {
           .backgroundColor('rgba(255,255,255,0.18)')
           .onClick(() => {
             this.refreshSlotStates(); // 打开面板前刷新各槽位存档状态
-            this.showSettingsPanel = true;
+            this.openExclusive('settings');
           })
-        Text('退出')
+        Text($r('app.string.game_exit'))
           .fontSize(13)
           .fontColor(Color.White)
           .padding({ left: 10, right: 10, top: 6, bottom: 6 })
@@ -1765,7 +2083,9 @@ struct Game {
 
       }
       .width('100%')
-      .padding({ left: 20, right: 20, top: 20, bottom: 20 })
+      // 竖屏内容：个别设备状态栏隐藏失败时顶栏下移避让（statusBarH>0）；
+      // 横屏内容：布局顶部对应物理左侧，无状态栏叠压，保持原内边距
+      .padding({ left: 20, right: 20, top: this.isPortrait() ? this.statusBarH + 20 : 20, bottom: 20 })
       .backgroundColor(Color.Transparent)
       .position({ x: 0, y: 0 })
 
@@ -1776,8 +2096,8 @@ struct Game {
         Column() {
           if (this.editMode) {
             Text(this.groupEditDrag
-              ? '整组调整：拖动方向键/摇杆、开始/选择、A/B/X/Y 所在组整体移动，完成后点「完成编辑」保存'
-              : '单独调整：拖动方向键、开始/选择、A/B/X/Y 中的单个按键，完成后点「完成编辑」保存')
+              ? $r('app.string.game_edit_hint_group_full')
+              : $r('app.string.game_edit_hint_single_full'))
               .fontSize(11)
               .fontColor(Color.White)
               .padding({ left: 12, right: 12, top: 4, bottom: 4 })
@@ -1794,20 +2114,46 @@ struct Game {
         .offset({ y: this.isPortrait() ? this.padLayerTopY() : 0 })
       }
 
+      // ---------- 编辑按键位置悬浮面板（与手柄同层级布局：非模态、无遮罩，
+      // 显示时可直接拖动按键调整位置；悬浮于顶部居中，不遮挡底部手柄） ----------
+      if (this.showPadEditPanel) {
+        this.padEditPanel()
+      }
+
+      // ---------- 页面内提示条（横屏内容时替代系统 Toast：随内容方向旋转，不遮挡触摸） ----------
+      if (this.tipMsg !== '') {
+        Column() {
+          Text(this.tipMsg)
+            .fontSize(13)
+            .fontColor(Color.White)
+            .padding({ left: 16, right: 16, top: 8, bottom: 8 })
+            .borderRadius(16)
+            .backgroundColor('rgba(0,0,0,0.75)')
+        }
+        .width('100%')
+        .height('100%')
+        .justifyContent(FlexAlign.Start)
+        .alignItems(HorizontalAlign.Center)
+        // 竖屏内容：提示条下移避让常显状态栏图标
+        .padding({ top: this.isPortrait() ? this.statusBarH + 12 : 48 })
+        .hitTestBehavior(HitTestMode.None)
+        .transition(TransitionEffect.OPACITY.animation({ duration: 150 }))
+      }
+
       // ---------- 暂停遮罩层（弹层，置顶） ----------
       if (this.paused) {
         Column({ space: 16 }) {
-          Text('已暂停')
+          Text($r('app.string.game_paused'))
             .fontSize(22)
             .fontColor(Color.White)
           Row({ space: 12 }) {
-            Button('继续游戏')
+            Button($r('app.string.game_resume_game'))
               .backgroundColor($r('app.color.accent_primary'))
               .fontColor(Color.White)
               .onClick(() => {
                 this.togglePause();
               })
-            Button('退出游戏')
+            Button($r('app.string.game_quit_game'))
               .backgroundColor('rgba(255,255,255,0.2)')
               .fontColor(Color.White)
               .onClick(() => {
@@ -1824,7 +2170,7 @@ struct Game {
       // ---------- 启动失败提示层（弹层，置顶） ----------
       if (this.loadError !== '') {
         Column({ space: 16 }) {
-          Text('启动失败')
+          Text($r('app.string.game_launch_failed'))
             .fontSize(20)
             .fontColor(Color.White)
           Text(this.loadError)
@@ -1832,7 +2178,7 @@ struct Game {
             .fontColor('rgba(255,255,255,0.8)')
             .textAlign(TextAlign.Center)
             .padding({ left: 32, right: 32 })
-          Button('返回')
+          Button($r('app.string.game_back'))
             .backgroundColor($r('app.color.accent_primary'))
             .fontColor(Color.White)
             .onClick(() => {
@@ -1845,13 +2191,122 @@ struct Game {
         .backgroundColor('rgba(0,0,0,0.85)')
       }
 
+      // ---------- 退出确认弹层（页面内自绘：随内容方向旋转，文字方向正确） ----------
+      if (this.showExitConfirm) {
+        Column() {
+          Column({ space: 14 }) {
+            Text($r('app.string.game_quit_game'))
+              .fontSize(17)
+              .fontWeight(FontWeight.Bold)
+              .fontColor($r('app.color.text_primary'))
+            Text($r('app.string.game_exit_confirm_msg'))
+              .fontSize(14)
+              .fontColor($r('app.color.text_secondary'))
+              .textAlign(TextAlign.Center)
+            Row({ space: 12 }) {
+              Button($r('app.string.game_resume_game'))
+                .fontSize(14)
+                .layoutWeight(1)
+                .height(42)
+                .borderRadius(12)
+                .backgroundColor($r('app.color.divider_color'))
+                .fontColor($r('app.color.text_primary'))
+                .onClick(() => {
+                  this.showExitConfirm = false;
+                })
+              Button($r('app.string.game_save_and_exit'))
+                .fontSize(14)
+                .layoutWeight(1)
+                .height(42)
+                .borderRadius(12)
+                .backgroundColor($r('app.color.accent_primary'))
+                .fontColor(Color.White)
+                .onClick(() => {
+                  this.showExitConfirm = false;
+                  // 弹层淡出后再存档/停核（saveState/stop 为同步 NAPI 会阻塞渲染）
+                  setTimeout(() => {
+                    this.exitGame();
+                  }, 250);
+                })
+            }
+            .width('100%')
+          }
+          .width(320)
+          .padding(22)
+          .borderRadius(16)
+          .backgroundColor($r('app.color.card_background'))
+          .onClick(() => {
+            // 拦截冒泡：点卡片不触发外层遮罩关闭
+          })
+          // 卡片弹入/收起：透明度 + 缩放（0.92→1），系统弹窗式手感
+          .transition(TransitionEffect.OPACITY
+            .combine(TransitionEffect.scale({ x: 0.92, y: 0.92 }))
+            .animation({ duration: 220, curve: Curve.FastOutSlowIn }))
+        }
+        .width('100%')
+        .height('100%')
+        .justifyContent(FlexAlign.Center)
+        .alignItems(HorizontalAlign.Center)
+        .backgroundColor('rgba(0,0,0,0.6)')
+        .onClick(() => {
+          this.showExitConfirm = false; // 点遮罩取消
+        })
+        // 遮罩单独渐变（与卡片缩放解耦，各自节奏）
+        .transition(TransitionEffect.OPACITY.animation({ duration: 200, curve: Curve.EaseOut }))
+      }
+
       // ---------- 右侧设置面板（滑入，弹层置顶） ----------
       if (this.showSettingsPanel) {
         this.settingsPanel()
       }
+
+      // ---------- 即时存档/读档弹窗（设置面板「即时存档」按钮点开，弹层置顶） ----------
+      if (this.showSlotDialog) {
+        this.slotDialog()
+      }
+
+      // ---------- 启动遮罩：核心 boot 期间显示，画面首帧出现后淡出 ----------
+      if (this.bootMaskOpacity > 0) {
+        Column({ space: 14 }) {
+          LoadingProgress()
+            .width(44)
+            .height(44)
+            .color(Color.White)
+          Text($r('app.string.game_starting'))
+            .fontSize(13)
+            .fontColor('rgba(255,255,255,0.6)')
+        }
+        .justifyContent(FlexAlign.Center)
+        .width('100%')
+        .height('100%')
+        .opacity(this.bootMaskOpacity)
+        .backgroundColor(Color.Black)
+      }
     }
-    .width('100%')
-    .height('100%')
+    // 横屏内容：布局宽高 = 窗口宽高互换（旋转后包围盒恰好铺满竖屏窗口），
+    // 整体顺时针旋转 90°（用户逆时针横持手机时内容正立）；
+    // 竖屏内容：正常铺满，不旋转。
+    // offset：横屏内容组件比窗口宽、比窗口矮，默认左上布局使旋转中心
+    // 偏离窗口中心，需平移 (screenH-screenW)/2 使旋转后包围盒居中铺满
+    // 组件级安全区延伸（全屏布局下无裁剪，等价安全；隐藏失败仍有系统栏时兜底铺满）
+    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+    .width(this.isContentLandscape() ? this.screenW : '100%')
+    .height(this.isContentLandscape() ? this.screenH : '100%')
+    .rotate(this.isContentLandscape()
+      ? { angle: 90, centerX: '50%', centerY: '50%' }
+      : { angle: 0, centerX: '50%', centerY: '50%' })
+    .offset(this.isContentLandscape()
+      ? { x: (this.screenH - this.screenW) / 2, y: (this.screenW - this.screenH) / 2 }
+      : { x: 0, y: 0 })
     .backgroundColor(Color.Black)
+  }
+
+  /** 页面转场：进入 50ms 淡入（与启动遮罩衔接）；退出 0ms 立即消失 ——
+   *  任何时长的退出动画都会让旋转 90° 的横屏游戏内容与竖屏详情页在
+   *  转场期间交叠渲染，立即消失可完全消除叠加 */
+  pageTransition(): void {
+    PageTransitionEnter({ duration: 50, curve: Curve.EaseOut })
+      .opacity(0)
+    PageTransitionExit({ duration: 0 })
   }
 }

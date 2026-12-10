@@ -54,8 +54,6 @@ export class IapError extends Error {
 
 /** 读取本地会员标记（文件缺失或损坏时视为非会员） */
 export function loadLocalMembership(filesDir: string): boolean {
-  // 【会员收费功能已屏蔽】所有用户默认视为已解锁全部权益，原会员标记校验逻辑见下方注释
-  /*
   const path = `${filesDir}/membership.json`;
   try {
     if (!fs.accessSync(path)) {
@@ -66,8 +64,6 @@ export function loadLocalMembership(filesDir: string): boolean {
   } catch (error) {
     return false;
   }
-  */
-  return true;
 }
 
 /** 写入本地会员标记 */
@@ -183,8 +179,6 @@ function isMemberOrder(payload: PurchaseOrderPayloadRaw): boolean {
  * 返回 true 表示购买成功（或已拥有该商品）；用户取消返回 false；其他失败抛出 BusinessError。
  */
 export async function purchaseMembership(context: common.UIAbilityContext): Promise<boolean> {
-  // 【会员收费功能已屏蔽】不再拉起 IAP 收银台，原购买流程见下方注释
-  /*
   // 检查当前华为账号所在服务地是否支持 IAP（未登录/不支持地区会抛错）
   try {
     await iap.queryEnvironmentStatus(context);
@@ -227,8 +221,6 @@ export async function purchaseMembership(context: common.UIAbilityContext): Prom
     appendPayLog(context.filesDir, `购买失败: code=${err.code}, message=${err.message}`);
     throw new IapError(err.code, err.message);
   }
-  */
-  return false;
 }
 
 /**
@@ -236,8 +228,6 @@ export async function purchaseMembership(context: common.UIAbilityContext): Prom
  * 找到有效会员订单返回 true（并补发货）；未登录、网络异常或未购买返回 false。
  */
 export async function restoreMembership(context: common.UIAbilityContext): Promise<boolean> {
-  // 【会员收费功能已屏蔽】不再联网查询华为账号已购记录，原恢复流程见下方注释
-  /*
   const parameter: iap.QueryPurchasesParameter = {
     productType: iap.ProductType.NONCONSUMABLE,
     queryType: iap.PurchaseQueryType.CURRENT_ENTITLEMENT,
@@ -265,6 +255,4 @@ export async function restoreMembership(context: common.UIAbilityContext): Promi
     console.error(`[RetroHM] queryPurchases failed: ${err.code} ${err.message}`);
     return false;
   }
-  */
-  return false;
 }

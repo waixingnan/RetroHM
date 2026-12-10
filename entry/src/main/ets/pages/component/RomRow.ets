@@ -24,6 +24,9 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 
+/** 按压反馈时长 */
+const PRESSED_DURATION = 100;
+
 @ComponentV2
 export struct RomRow {
   /** 列表项对应的 ROM 条目 */
@@ -50,6 +53,8 @@ export struct RomRow {
   };
   /** 封面缓存路径（空串表示无封面，展示首字母色块） */
   @Local thumbPath: string = '';
+  /** 是否按压中（驱动行卡片按压缩放反馈） */
+  @Local pressed: boolean = false;
 
   aboutToAppear(): void {
     this.loadThumb();
@@ -79,13 +84,13 @@ export struct RomRow {
   /** 长按菜单「用游戏画面生成封面」：离线跑核心截取游戏画面为封面 */
   private async generateFrameCover(): Promise<void> {
     const filesDir = getContext(this).filesDir;
-    this.getUIContext().getPromptAction().showToast({ message: '正在生成封面…' });
+    this.getUIContext().getPromptAction().showToast({ message: $r('app.string.romrow_generating_cover') });
     const ok = await extractFrameCover(filesDir, this.rom, true);
     if (ok) {
       this.thumbPath = thumbnailUriOf(filesDir, this.rom.name);
-      this.getUIContext().getPromptAction().showToast({ message: '封面已生成' });
+      this.getUIContext().getPromptAction().showToast({ message: $r('app.string.romrow_cover_generated') });
     } else {
-      this.getUIContext().getPromptAction().showToast({ message: '封面生成失败，请稍后重试', duration: 3500 });
+      this.getUIContext().getPromptAction().showToast({ message: $r('app.string.romrow_cover_generate_failed'), duration: 3500 });
     }
   }
 
@@ -104,28 +109,28 @@ export struct RomRow {
       const filesDir = getContext(this).filesDir;
       if (await saveCustomThumbnail(filesDir, this.rom.name, uri)) {
         this.thumbPath = thumbnailUriOf(filesDir, this.rom.name);
-        this.getUIContext().getPromptAction().showToast({ message: '封面已更新' });
+        this.getUIContext().getPromptAction().showToast({ message: $r('app.string.romrow_cover_updated') });
       }
     } catch (error) {
       const err = error as BusinessError;
-      this.getUIContext().getPromptAction().showToast({ message: `封面保存失败：${err.message}` });
+      this.getUIContext().getPromptAction().showToast({ message: $r('app.string.romrow_cover_save_failed', err.message) });
     }
   }
 
   /** 长按菜单「重新获取封面」：清 miss 标记并删除旧缓存，强制重新下载（按失败原因精准提示） */
   private async refetchThumb(): Promise<void> {
     const filesDir = getContext(this).filesDir;
-    this.getUIContext().getPromptAction().showToast({ message: '正在获取封面…' });
+    this.getUIContext().getPromptAction().showToast({ message: $r('app.string.romrow_fetching_cover') });
     const result = await refreshThumbnail(filesDir, this.rom);
     if (result === ThumbFetchResult.SUCCESS) {
       this.loadThumb();
-      this.getUIContext().getPromptAction().showToast({ message: '封面已更新' });
+      this.getUIContext().getPromptAction().showToast({ message: $r('app.string.romrow_cover_updated') });
     } else if (result === ThumbFetchResult.NETWORK_ERROR) {
-      this.getUIContext().getPromptAction().showToast({ message: '网络异常，请检查网络后重试', duration: 3500 });
+      this.getUIContext().getPromptAction().showToast({ message: $r('app.string.romrow_network_error'), duration: 3500 });
     } else if (result === ThumbFetchResult.SWITCH_OFF) {
-      this.getUIContext().getPromptAction().showToast({ message: '「联网获取游戏封面」开关已关闭，可在设置页开启', duration: 3500 });
+      this.getUIContext().getPromptAction().showToast({ message: $r('app.string.romrow_switch_off'), duration: 3500 });
     } else {
-      this.getUIContext().getPromptAction().showToast({ message: '线上库暂无该游戏封面，可长按选择「自定义封面」', duration: 3500 });
+      this.getUIContext().getPromptAction().showToast({ message: $r('app.string.romrow_no_cover'), duration: 3500 });
     }
   }
 
@@ -133,28 +138,25 @@ export struct RomRow {
   @Builder
   private rowMenu() {
     Menu() {
-      MenuItem({ content: '自定义封面' })
+      MenuItem({ content: $r('app.string.romrow_custom_cover') })
         .onClick(() => {
           this.pickCustomCover();
         })
-      // 【联网下载海报功能已屏蔽】「重新获取封面」为联网下载入口，暂时屏蔽
-      /*
-      MenuItem({ content: '重新获取封面' })
+      MenuItem({ content: $r('app.string.romrow_refetch_cover') })
         .onClick(() => {
           this.refetchThumb();
         })
-      */
-      MenuItem({ content: '用游戏画面生成封面' })
+      MenuItem({ content: $r('app.string.romrow_frame_cover') })
         .onClick(() => {
           this.generateFrameCover();
         })
       if (this.multiSelectEnabled) {
-        MenuItem({ content: '多选删除' })
+        MenuItem({ content: $r('app.string.romrow_multi_delete') })
           .onClick(() => {
             this.onStartMultiSelect(this.rom);
           })
       }
-      MenuItem({ content: '删除' })
+      MenuItem({ content: $r('app.string.romrow_delete') })
         .onClick(() => {
           this.onDeleteRom(this.rom);
         })
@@ -248,6 +250,15 @@ export struct RomRow {
     .border({
       width: 2,
       color: this.selectMode && this.selected ? $r('app.color.accent_primary') : Color.Transparent,
+    })
+    .scale({ x: this.pressed ? 0.97 : 1, y: this.pressed ? 0.97 : 1 })
+    .animation({ duration: PRESSED_DURATION, curve: Curve.FastOutSlowIn })
+    .onTouch((event: TouchEvent) => {
+      if (event.type === TouchType.Down) {
+        this.pressed = true;
+      } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
+        this.pressed = false;
+      }
     })
     .onClick(() => {
       this.onOpenRom(this.rom);

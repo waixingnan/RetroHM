@@ -48,8 +48,6 @@ function ensureDbDir(filesDir: string): string {
 
 /** 从下载源拉取某系统的 rdb 并写入缓存文件 */
 async function downloadDb(filesDir: string, systemDir: string): Promise<boolean> {
-  // 【联网下载海报功能已屏蔽】不再联网下载 rdb 数据库（仅使用已有本地缓存），原下载逻辑见下方注释
-  /*
   ensureDbDir(filesDir);
   for (const base of DB_SOURCES) {
     const url = `${base}${encodeURIComponent(systemDir)}.rdb`;
@@ -86,7 +84,6 @@ async function downloadDb(filesDir: string, systemDir: string): Promise<boolean>
       client.destroy();
     }
   }
-  */
   return false;
 }
 

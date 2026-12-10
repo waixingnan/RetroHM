@@ -1,0 +1,1496 @@
+{
+    "string":  [
+                   {
+                       "name":  "mine_language_desc",
+                       "value":  "跟隨系統、简体中文、繁體中文、English"
+                   },
+                   {
+                       "name":  "privacy_local_title",
+                       "value":  "拾光模擬器隱私協議"
+                   },
+                   {
+                       "name":  "privacy_local_effective",
+                       "value":  "生效日期：%s"
+                   },
+                   {
+                       "name":  "privacy_local_intro",
+                       "value":  "歡迎使用拾光模擬器（以下簡稱「本應用」）。我們深知個人資訊對您的重要性，將以高度審慎的義務對待您的資訊。本協議向您說明本應用收集、使用、儲存和保護資訊的方式。本應用為單機應用，不連接網際網路，不上傳、不共享您的任何資訊。"
+                   },
+                   {
+                       "name":  "privacy_sec1_title",
+                       "value":  "1. 資訊的收集"
+                   },
+                   {
+                       "name":  "privacy_sec1_p1",
+                       "value":  "為實現遊戲功能，在取得您的同意後，本應用會在背景執行時收集必要的「應用設定資訊」（如震動回饋檔位、主題模式、畫面濾鏡等偏好設定）。"
+                   },
+                   {
+                       "name":  "privacy_sec1_p2",
+                       "value":  "上述資訊僅儲存在您裝置的本機儲存空間中，不會上傳至任何伺服器，也不會與您的個人身分關聯。除此之外，本應用不收集其他任何個人資訊。"
+                   },
+                   {
+                       "name":  "privacy_sec1_p3",
+                       "value":  "應用程式執行過程中產生的其他資料（包括您匯入的遊戲檔案、遊戲存檔、收藏記錄與封面快取）均僅儲存在您裝置的本機儲存空間中。"
+                   },
+                   {
+                       "name":  "privacy_sec2_title",
+                       "value":  "2. 裝置權限的使用"
+                   },
+                   {
+                       "name":  "privacy_sec2_p1",
+                       "value":  "為實現相應功能，本應用僅申請以下權限："
+                   },
+                   {
+                       "name":  "privacy_sec2_p2",
+                       "value":  "震動權限（ohos.permission.VIBRATE）：用於遊戲按鍵的震動回饋。"
+                   },
+                   {
+                       "name":  "privacy_sec2_p3",
+                       "value":  "除此之外，本應用未申請其他敏感權限（如位置、通訊錄、麥克風、相機等）。當您透過系統檔案選擇器或相簿選擇器主動選擇檔案、圖片時，存取權限由系統在本次操作中暫時授予，本應用無法讀取您未主動選擇的內容。"
+                   },
+                   {
+                       "name":  "privacy_sec3_title",
+                       "value":  "3. 第三方共享、委託處理與轉讓"
+                   },
+                   {
+                       "name":  "privacy_sec3_p1",
+                       "value":  "本應用不向任何第三方共享、委託處理或轉讓您的個人資訊，也不參與任何形式的個人資訊交易。"
+                   },
+                   {
+                       "name":  "privacy_sec4_title",
+                       "value":  "4. 第三方 SDK"
+                   },
+                   {
+                       "name":  "privacy_sec4_p1",
+                       "value":  "本應用未接入任何第三方 SDK，不包含廣告、統計分析、訊息推播等元件。"
+                   },
+                   {
+                       "name":  "privacy_sec5_title",
+                       "value":  "5. 資訊的管理"
+                   },
+                   {
+                       "name":  "privacy_sec5_p1",
+                       "value":  "對於本應用收集的應用設定資訊，您可以隨時在應用內修改相應設定項（如震動回饋、主題模式、畫面濾鏡等）。"
+                   },
+                   {
+                       "name":  "privacy_sec5_p2",
+                       "value":  "對於儲存在裝置本機的應用資料，您可透過以下方式自主管理："
+                   },
+                   {
+                       "name":  "privacy_sec5_p3",
+                       "value":  "在應用內刪除遊戲、存檔或收藏記錄；"
+                   },
+                   {
+                       "name":  "privacy_sec5_p4",
+                       "value":  "透過系統「設定 > 應用程式與服務 > 應用程式管理」清除應用資料或解除安裝本應用，即可一次性刪除儲存在本機的全部資料。"
+                   },
+                   {
+                       "name":  "privacy_sec6_title",
+                       "value":  "6. 資料儲存"
+                   },
+                   {
+                       "name":  "privacy_sec6_p1",
+                       "value":  "您的全部資料僅儲存於裝置本機的應用沙箱目錄中，儲存地點為中國境內（裝置本體），不涉及資料跨境傳輸，不上傳雲端伺服器。解除安裝應用後，本機資料將由系統自動清除。"
+                   },
+                   {
+                       "name":  "privacy_sec7_title",
+                       "value":  "7. 未成年人保護"
+                   },
+                   {
+                       "name":  "privacy_sec7_p1",
+                       "value":  "本應用高度重視未成年人個人資訊的保護，嚴格遵守未成年人保護相關法律法規。本應用僅在本機儲存必要的應用設定資訊，不提供任何需要真實身分資訊的付費或社交功能，未成年人可放心使用。若您是未成年人的監護人，對使用本應用有任何疑問，可透過本協議第 8 條的聯絡方式與我們聯絡。"
+                   },
+                   {
+                       "name":  "privacy_sec8_title",
+                       "value":  "8. 聯絡方式"
+                   },
+                   {
+                       "name":  "privacy_sec8_p1",
+                       "value":  "如您對本協議或個人資訊保護有任何疑問、意見或建議，可透過以下方式與我們聯絡："
+                   },
+                   {
+                       "name":  "privacy_sec8_p2",
+                       "value":  "電子郵件：zhuqinghua_9@163.com"
+                   },
+                   {
+                       "name":  "privacy_sec8_p3",
+                       "value":  "責任主體：朱慶華"
+                   },
+                   {
+                       "name":  "privacy_sec8_p4",
+                       "value":  "一般情況下，我們將在收到您的回饋後 15 個工作天內予以回覆。"
+                   },
+                   {
+                       "name":  "privacy_sec9_title",
+                       "value":  "9. 協議的生效與更新"
+                   },
+                   {
+                       "name":  "privacy_sec9_p1",
+                       "value":  "本協議自 %s 起生效。若協議內容發生變更，我們將隨應用版本更新向您展示修訂後的協議文字。"
+                   },
+                   {
+                       "name":  "EntryAbility_label",
+                       "value":  "拾光模擬器"
+                   },
+                   {
+                       "name":  "about_app_name",
+                       "value":  "拾光模擬器"
+                   },
+                   {
+                       "name":  "about_core_thanks",
+                       "value":  "以上核心均來自開源專案，遵循各自的開源授權條款，在此一併致謝。"
+                   },
+                   {
+                       "name":  "about_core_title",
+                       "value":  "內建模擬器核心"
+                   },
+                   {
+                       "name":  "about_dev_unlock_toast",
+                       "value":  "會員限制已解鎖，24 小時後自動恢復"
+                   },
+                   {
+                       "name":  "about_intro_desc",
+                       "value":  "拾光模擬器是一款本地復古遊戲模擬器（GB/GBC、FC/NES、SFC/SNES、MD），所有遊戲、存檔與設定資料均保存在裝置本地，無需連網即可使用。"
+                   },
+                   {
+                       "name":  "about_intro_title",
+                       "value":  "應用簡介"
+                   },
+                   {
+                       "name":  "about_title",
+                       "value":  "關於"
+                   },
+                   {
+                       "name":  "about_version",
+                       "value":  "版本 %s"
+                   },
+                   {
+                       "name":  "common_filter_crt",
+                       "value":  "CRT"
+                   },
+                   {
+                       "name":  "common_filter_dotmatrix",
+                       "value":  "點陣"
+                   },
+                   {
+                       "name":  "common_filter_off",
+                       "value":  "關閉"
+                   },
+                   {
+                       "name":  "common_filter_scanline",
+                       "value":  "掃描線"
+                   },
+                   {
+                       "name":  "common_formats_hint",
+                       "value":  "GB/GBC：gb gbc dmg sgb\nFC/NES：nes fds unf unif qd\nSFC/SNES：smc sfc swc fig\nMD：md gen smd bin cue iso\nPSP：iso cso pbp chd\nzip 壓縮包將自動解壓提取"
+                   },
+                   {
+                       "name":  "detail_auto_save",
+                       "value":  "自動存讀檔"
+                   },
+                   {
+                       "name":  "detail_auto_save_hint",
+                       "value":  "退出時自動存檔、啟動後自動讀檔（預設槽 1）"
+                   },
+                   {
+                       "name":  "detail_cancel",
+                       "value":  "取消"
+                   },
+                   {
+                       "name":  "detail_category",
+                       "value":  "分類"
+                   },
+                   {
+                       "name":  "detail_confirm",
+                       "value":  "確定"
+                   },
+                   {
+                       "name":  "detail_core",
+                       "value":  "模擬核心"
+                   },
+                   {
+                       "name":  "detail_delete",
+                       "value":  "刪除"
+                   },
+                   {
+                       "name":  "detail_delete_failed",
+                       "value":  "刪除失敗：%s"
+                   },
+                   {
+                       "name":  "detail_delete_rom",
+                       "value":  "刪除遊戲"
+                   },
+                   {
+                       "name":  "detail_delete_rom_confirm",
+                       "value":  "確定刪除「%s」嗎？\n遊戲檔案、存檔與設定將一併刪除，不可恢復。"
+                   },
+                   {
+                       "name":  "detail_delete_save_title",
+                       "value":  "刪除存檔"
+                   },
+                   {
+                       "name":  "detail_delete_slot_confirm",
+                       "value":  "確定刪除「槽 %d」的即時存檔嗎？該操作不可恢復。"
+                   },
+                   {
+                       "name":  "detail_deleted",
+                       "value":  "已刪除"
+                   },
+                   {
+                       "name":  "detail_empty_slot",
+                       "value":  "空槽位"
+                   },
+                   {
+                       "name":  "detail_fav_hint",
+                       "value":  "收藏後可在首頁「收藏」頁籤快速找到"
+                   },
+                   {
+                       "name":  "detail_fav_shown_hint",
+                       "value":  "已在首頁「收藏」頁籤中展示"
+                   },
+                   {
+                       "name":  "detail_favorite_game",
+                       "value":  "收藏遊戲"
+                   },
+                   {
+                       "name":  "detail_favorited",
+                       "value":  "已收藏"
+                   },
+                   {
+                       "name":  "detail_file_name",
+                       "value":  "檔案名稱"
+                   },
+                   {
+                       "name":  "detail_format",
+                       "value":  "格式"
+                   },
+                   {
+                       "name":  "detail_fps",
+                       "value":  "幀率顯示"
+                   },
+                   {
+                       "name":  "detail_fps_hint",
+                       "value":  "關閉後此遊戲不顯示幀率，不影響其它遊戲"
+                   },
+                   {
+                       "name":  "detail_info_section",
+                       "value":  "遊戲資訊"
+                   },
+                   {
+                       "name":  "detail_mtime",
+                       "value":  "修改時間"
+                   },
+                   {
+                       "name":  "detail_name_empty",
+                       "value":  "名稱不能為空"
+                   },
+                   {
+                       "name":  "detail_off",
+                       "value":  "關閉"
+                   },
+                   {
+                       "name":  "detail_orientation",
+                       "value":  "螢幕方向"
+                   },
+                   {
+                       "name":  "detail_orientation_default",
+                       "value":  "預設橫屏"
+                   },
+                   {
+                       "name":  "detail_orientation_hint",
+                       "value":  "進入遊戲時預設橫屏全螢幕，可切換豎屏"
+                   },
+                   {
+                       "name":  "detail_orientation_landscape",
+                       "value":  "橫屏"
+                   },
+                   {
+                       "name":  "detail_orientation_portrait",
+                       "value":  "豎屏"
+                   },
+                   {
+                       "name":  "detail_pad_opacity",
+                       "value":  "按鍵透明度"
+                   },
+                   {
+                       "name":  "detail_pad_size",
+                       "value":  "按鍵大小"
+                   },
+                   {
+                       "name":  "detail_page_title",
+                       "value":  "遊戲詳情"
+                   },
+                   {
+                       "name":  "detail_path",
+                       "value":  "儲存路徑"
+                   },
+                   {
+                       "name":  "detail_rename",
+                       "value":  "重新命名"
+                   },
+                   {
+                       "name":  "detail_rename_duplicate",
+                       "value":  "已存在同名遊戲"
+                   },
+                   {
+                       "name":  "detail_rename_failed",
+                       "value":  "重新命名失敗：%s"
+                   },
+                   {
+                       "name":  "detail_rename_game",
+                       "value":  "重新命名遊戲"
+                   },
+                   {
+                       "name":  "detail_rename_placeholder",
+                       "value":  "輸入新的遊戲名稱"
+                   },
+                    {
+                        "name":  "detail_rename_success",
+                        "value":  "重新命名成功"
+                    },
+                    {
+                        "name":  "detail_rename_display_failed",
+                        "value":  "無法讀取遊戲標題，重新命名失敗"
+                    },
+                   {
+                       "name":  "detail_save_section",
+                       "value":  "遊戲存檔"
+                   },
+                   {
+                       "name":  "detail_settings_section",
+                       "value":  "目前遊戲設定"
+                   },
+                   {
+                       "name":  "detail_show_pad",
+                       "value":  "顯示虛擬手柄"
+                   },
+                   {
+                       "name":  "detail_show_pad_hint",
+                       "value":  "關閉後遊戲畫面更大，適合外接手柄"
+                   },
+                   {
+                       "name":  "detail_size",
+                       "value":  "大小"
+                   },
+                   {
+                       "name":  "detail_slot_deleted",
+                       "value":  "已刪除槽 %d 存檔"
+                   },
+                   {
+                       "name":  "detail_slot_n",
+                       "value":  "槽 %d"
+                   },
+                   {
+                       "name":  "detail_start_game",
+                       "value":  "開始遊戲"
+                   },
+                   {
+                       "name":  "detail_state_slot",
+                       "value":  "即時存檔 · 槽 %d"
+                   },
+                   {
+                       "name":  "detail_stick",
+                       "value":  "搖桿控制方向"
+                   },
+                   {
+                       "name":  "detail_stick_hint",
+                       "value":  "用虛擬搖桿替代十字方向鍵"
+                   },
+                   {
+                       "name":  "detail_swap_pad",
+                       "value":  "按鍵位置互換"
+                   },
+                   {
+                       "name":  "detail_swap_pad_hint",
+                       "value":  "方向鍵與 A/B/X/Y 左右互換（左手習慣）"
+                   },
+                   {
+                       "name":  "detail_unfavorited",
+                       "value":  "已取消收藏"
+                   },
+                   {
+                       "name":  "detail_unknown",
+                       "value":  "未知"
+                   },
+                   {
+                       "name":  "favtab_empty",
+                       "value":  "暫無收藏的遊戲"
+                   },
+                   {
+                       "name":  "favtab_empty_hint",
+                       "value":  "在「遊戲」頁點擊 ☆ 即可收藏喜歡的遊戲"
+                   },
+                   {
+                       "name":  "favtab_title",
+                       "value":  "收藏"
+                   },
+                   {
+                       "name":  "filter_crt_desc",
+                       "value":  "掃描線疊加 RGB 蔭罩條紋，還原老式彩電質感"
+                   },
+                   {
+                       "name":  "filter_dotmatrix",
+                       "value":  "點陣"
+                   },
+                   {
+                       "name":  "filter_dotmatrix_desc",
+                       "value":  "模擬液晶點陣螢幕的橫豎像素網格"
+                   },
+                   {
+                       "name":  "filter_hint",
+                       "value":  "選擇遊戲畫面濾鏡效果，進入遊戲時生效。"
+                   },
+                   {
+                       "name":  "filter_intensity",
+                       "value":  "濾鏡強度"
+                   },
+                   {
+                       "name":  "filter_intensity_desc",
+                       "value":  "強度越大，掃描線/網格/蔭罩效果越明顯。"
+                   },
+                   {
+                       "name":  "filter_off",
+                       "value":  "關閉"
+                   },
+                   {
+                       "name":  "filter_off_desc",
+                       "value":  "不應用任何濾鏡，原始像素直通顯示"
+                   },
+                   {
+                       "name":  "filter_scanline",
+                       "value":  "掃描線"
+                   },
+                   {
+                       "name":  "filter_scanline_desc",
+                       "value":  "模擬 CRT 電視的水平掃描線明暗條紋"
+                   },
+                   {
+                       "name":  "filter_title",
+                       "value":  "畫面濾鏡"
+                   },
+                   {
+                       "name":  "game_back",
+                       "value":  "返回"
+                   },
+                   {
+                       "name":  "game_button_opacity",
+                       "value":  "按鍵透明度"
+                   },
+                   {
+                       "name":  "game_button_size",
+                       "value":  "按鍵大小"
+                   },
+                   {
+                       "name":  "game_core_load_failed",
+                       "value":  "核心載入失敗"
+                   },
+                   {
+                       "name":  "game_current",
+                       "value":  "當前"
+                   },
+                   {
+                       "name":  "game_delete_failed",
+                       "value":  "刪除失敗：%s"
+                   },
+                   {
+                       "name":  "game_edit_button_layout",
+                       "value":  "編輯按鍵位置"
+                   },
+                   {
+                       "name":  "game_edit_buttons",
+                       "value":  "編輯按鍵"
+                   },
+                   {
+                       "name":  "game_edit_hint_group",
+                       "value":  "整組調整：方向鍵/搖桿、開始/選擇、A/B/X/Y 各自作為整組拖動"
+                   },
+                   {
+                       "name":  "game_edit_hint_group_full",
+                       "value":  "整組調整：拖動方向鍵/搖桿、開始/選擇、A/B/X/Y 所在組整體移動，完成後點「完成編輯」保存"
+                   },
+                   {
+                       "name":  "game_edit_hint_single",
+                       "value":  "單獨調整：拖動方向鍵、開始/選擇、A/B/X/Y 中的單個按鍵"
+                   },
+                   {
+                       "name":  "game_edit_hint_single_full",
+                       "value":  "單獨調整：拖動方向鍵、開始/選擇、A/B/X/Y 中的單個按鍵，完成後點「完成編輯」保存"
+                   },
+                   {
+                       "name":  "game_exit",
+                       "value":  "退出"
+                   },
+                   {
+                       "name":  "game_exit_confirm_msg",
+                       "value":  "退出時會自動保存遊戲進度，\n確定要退出嗎？"
+                   },
+                   {
+                       "name":  "game_finish_editing",
+                       "value":  "完成編輯"
+                   },
+                   {
+                       "name":  "game_fps_display",
+                       "value":  "幀率顯示"
+                   },
+                   {
+                       "name":  "game_group_adjust",
+                       "value":  "整組位置調整"
+                   },
+                   {
+                       "name":  "game_instant_save_load",
+                       "value":  "即時存檔 / 讀檔"
+                   },
+                   {
+                       "name":  "game_landscape",
+                       "value":  "橫屏"
+                   },
+                   {
+                       "name":  "game_launch_failed",
+                       "value":  "啟動失敗"
+                   },
+                   {
+                       "name":  "game_load",
+                       "value":  "讀檔"
+                   },
+                   {
+                       "name":  "game_load_failed",
+                       "value":  "讀檔失敗：%s"
+                   },
+                   {
+                       "name":  "game_loaded_slot",
+                       "value":  "已讀取槽 %d"
+                   },
+                   {
+                       "name":  "game_long_press_delete",
+                       "value":  "長按刪除"
+                   },
+                   {
+                       "name":  "game_missing_params",
+                       "value":  "頁面參數缺失"
+                   },
+                   {
+                       "name":  "game_pad_layout_reset",
+                       "value":  "按鍵位置已重置"
+                   },
+                   {
+                       "name":  "game_pad_layout_saved",
+                       "value":  "按鍵佈局已保存"
+                   },
+                   {
+                       "name":  "game_paused",
+                       "value":  "已暫停"
+                   },
+                   {
+                       "name":  "game_portrait",
+                       "value":  "直屏"
+                   },
+                   {
+                       "name":  "game_quit_game",
+                       "value":  "退出遊戲"
+                   },
+                   {
+                       "name":  "game_ratio_fit",
+                       "value":  "適配"
+                   },
+                   {
+                       "name":  "game_ratio_stretch",
+                       "value":  "拉伸"
+                   },
+                   {
+                       "name":  "game_reset_button_layout",
+                       "value":  "重置按鍵位置"
+                   },
+                   {
+                       "name":  "game_resume_game",
+                       "value":  "繼續遊戲"
+                   },
+                   {
+                       "name":  "game_save",
+                       "value":  "存檔"
+                   },
+                   {
+                       "name":  "game_save_and_exit",
+                       "value":  "儲存並退出"
+                   },
+                   {
+                       "name":  "game_save_failed",
+                       "value":  "存檔失敗：%s"
+                   },
+                   {
+                       "name":  "game_saved_to_slot",
+                       "value":  "已存檔到槽 %d"
+                   },
+                   {
+                       "name":  "game_screen_and_display",
+                       "value":  "螢幕與畫面"
+                   },
+                   {
+                       "name":  "game_screen_size",
+                       "value":  "畫面大小"
+                   },
+                   {
+                       "name":  "game_select",
+                       "value":  "選擇"
+                   },
+                   {
+                       "name":  "game_settings",
+                       "value":  "設定"
+                   },
+                   {
+                       "name":  "game_slot_deleted",
+                       "value":  "已刪除槽 %d 存檔"
+                   },
+                   {
+                       "name":  "game_slot_empty",
+                       "value":  "空槽位"
+                   },
+                   {
+                       "name":  "game_slot_n",
+                       "value":  "槽 %d"
+                   },
+                   {
+                       "name":  "game_start",
+                       "value":  "開始"
+                   },
+                   {
+                       "name":  "game_starting",
+                       "value":  "正在啟動…"
+                   },
+                   {
+                       "name":  "game_stick_direction",
+                       "value":  "搖桿控制方向"
+                   },
+                   {
+                       "name":  "game_switched_landscape",
+                       "value":  "已切換為橫屏"
+                   },
+                   {
+                       "name":  "game_switched_portrait",
+                       "value":  "已切換為直屏"
+                   },
+                   {
+                       "name":  "gametab_cancel",
+                       "value":  "取消"
+                   },
+                   {
+                       "name":  "gametab_delete",
+                       "value":  "刪除"
+                   },
+                   {
+                       "name":  "gametab_delete_count",
+                       "value":  "刪除 %d"
+                   },
+                   {
+                       "name":  "gametab_delete_game_title",
+                       "value":  "刪除遊戲"
+                   },
+                   {
+                       "name":  "gametab_delete_selected_message",
+                       "value":  "確定刪除選取的 %d 個遊戲嗎？\n遊戲檔案、存檔與設定將一併刪除，不可復原。"
+                   },
+                   {
+                       "name":  "gametab_deselect_all",
+                       "value":  "取消全選"
+                   },
+                   {
+                       "name":  "gametab_empty_category",
+                       "value":  "該分類下暫無遊戲"
+                   },
+                   {
+                       "name":  "gametab_empty_hint",
+                       "value":  "點擊右上角「+」圖示，從手機儲存匯入遊戲"
+                   },
+                   {
+                       "name":  "gametab_select_all",
+                       "value":  "全選"
+                   },
+                   {
+                       "name":  "gametab_select_first",
+                       "value":  "請先勾選要刪除的遊戲"
+                   },
+                   {
+                       "name":  "gametab_selected_count",
+                       "value":  "已選 %d 項"
+                   },
+                   {
+                       "name":  "gametab_title",
+                       "value":  "遊戲"
+                   },
+                   {
+                       "name":  "index_cancel",
+                       "value":  "取消"
+                   },
+                   {
+                       "name":  "index_cannot_extract",
+                       "value":  "無法提取：%s\n（損壞、非 zip 格式或內無可用 ROM）"
+                   },
+                   {
+                       "name":  "index_cannot_import",
+                       "value":  "無法匯入：%s"
+                   },
+                   {
+                       "name":  "index_delete",
+                       "value":  "刪除"
+                   },
+                   {
+                       "name":  "index_delete_failed",
+                       "value":  "刪除失敗：%s"
+                   },
+                   {
+                       "name":  "index_delete_game_message",
+                       "value":  "確定刪除「%s」嗎？\n遊戲檔案、存檔與設定將一併刪除，不可復原。"
+                   },
+                   {
+                       "name":  "index_delete_game_title",
+                       "value":  "刪除遊戲"
+                   },
+                   {
+                       "name":  "index_deleted",
+                       "value":  "已刪除"
+                   },
+                   {
+                       "name":  "index_deleted_games",
+                       "value":  "已刪除 %d 個遊戲"
+                   },
+                   {
+                       "name":  "index_favorited",
+                       "value":  "已收藏"
+                   },
+                   {
+                       "name":  "index_files_more",
+                       "value":  "%1$s 等 %2$d 個檔案"
+                   },
+                   {
+                       "name":  "index_free_limit_message",
+                       "value":  "免費版最多匯入 %1$d 個遊戲，本次其餘 %2$d 個檔案未匯入。\n\n升級終身會員後不限數量匯入。"
+                   },
+                   {
+                       "name":  "index_free_limit_title",
+                       "value":  "已達到免費版上限"
+                   },
+                   {
+                       "name":  "index_got_it",
+                       "value":  "知道了"
+                   },
+                   {
+                       "name":  "index_import_failed",
+                       "value":  "匯入失敗：%s"
+                   },
+                    {
+                        "name":  "index_imported_count",
+                        "value":  "已匯入 %d 個 ROM"
+                    },
+                      {
+                          "name":  "index_importing_title",
+                          "value":  "遊戲匯入中"
+                      },
+                      {
+                          "name":  "index_import_slow_hint",
+                          "value":  "應用程式在背景執行或螢幕鎖定時匯入速度可能變慢"
+                      },
+                     {
+                         "name":  "index_romset_confirm_import",
+                         "value":  "仍要匯入"
+                     },
+                     {
+                         "name":  "index_romset_incomplete_hint",
+                         "value":  "該 romset 可能無法正常執行，仍要匯入嗎？"
+                     },
+                     {
+                         "name":  "index_romset_incomplete_title",
+                         "value":  "ROM 檔案不完整"
+                     },
+                     {
+                         "name":  "index_romset_mismatch",
+                         "value":  "檔案校驗不符：%s"
+                     },
+                     {
+                         "name":  "index_romset_missing",
+                         "value":  "缺少必需 ROM：%s"
+                     },
+                    {
+                        "name":  "index_menu_import",
+                        "value":  "匯入遊戲"
+                    },
+                    {
+                        "name":  "index_menu_toggle_display",
+                        "value":  "切換版面"
+                    },
+                    {
+                        "name":  "index_name_separator",
+                       "value":  "、"
+                   },
+                   {
+                       "name":  "index_supported_formats",
+                       "value":  "支援的格式：\n%s"
+                   },
+                   {
+                       "name":  "index_tab_favorites",
+                       "value":  "收藏"
+                   },
+                   {
+                       "name":  "index_tab_game",
+                       "value":  "遊戲"
+                   },
+                   {
+                       "name":  "index_tab_mine",
+                       "value":  "我的"
+                   },
+                   {
+                       "name":  "index_unfavorited",
+                       "value":  "已取消收藏"
+                   },
+                   {
+                       "name":  "index_unsupported_format_title",
+                       "value":  "不支援的檔案格式"
+                   },
+                   {
+                       "name":  "lang_en_desc",
+                       "value":  "使用英文顯示介面"
+                   },
+                   {
+                       "name":  "lang_hint",
+                       "value":  "選擇應用顯示語言，切換後立即生效。"
+                   },
+                   {
+                       "name":  "lang_title",
+                       "value":  "語言"
+                   },
+                   {
+                       "name":  "lang_system",
+                       "value":  "跟隨系統"
+                   },
+                   {
+                       "name":  "lang_system_desc",
+                       "value":  "使用系統語言設定，由系統決定介面語言"
+                   },
+                   {
+                       "name":  "lang_zh_hans_desc",
+                       "value":  "使用簡體中文顯示介面"
+                   },
+                   {
+                       "name":  "lang_zh_hant_desc",
+                       "value":  "使用繁體中文顯示介面"
+                   },
+                   {
+                       "name":  "membersheet_benefit_1_desc",
+                       "value":  "免費版最多匯入 3 個遊戲，會員解除數量限制"
+                   },
+                   {
+                       "name":  "membersheet_benefit_1_title",
+                       "value":  "不限數量匯入遊戲"
+                   },
+                   {
+                       "name":  "membersheet_benefit_2_desc",
+                       "value":  "權益與華為帳號綁定，登入同一帳號的裝置均可使用"
+                   },
+                   {
+                       "name":  "membersheet_benefit_2_title",
+                       "value":  "不限裝置使用"
+                   },
+                   {
+                       "name":  "membersheet_benefit_3_desc",
+                       "value":  "後續版本升級帶來的更多會員功能，免費自動解鎖，無需再次付費"
+                   },
+                   {
+                       "name":  "membersheet_benefit_3_title",
+                       "value":  "持續解鎖新功能"
+                   },
+                   {
+                       "name":  "membersheet_benefit_4_desc",
+                       "value":  "終身權益，重新安裝或更換裝置後可隨時恢復"
+                   },
+                   {
+                       "name":  "membersheet_benefit_4_title",
+                       "value":  "一次購買，永久有效"
+                   },
+                   {
+                       "name":  "membersheet_got_it",
+                       "value":  "知道了"
+                   },
+                   {
+                       "name":  "membersheet_purchase_failed",
+                       "value":  "購買失敗：%s"
+                   },
+                   {
+                       "name":  "membersheet_purchasing",
+                       "value":  "正在喚起收銀台…"
+                   },
+                   {
+                       "name":  "membersheet_restore_empty",
+                       "value":  "未找到已購買的會員"
+                   },
+                   {
+                       "name":  "membersheet_restore_entry",
+                       "value":  "恢復已購買的會員"
+                   },
+                   {
+                       "name":  "membersheet_restore_failed",
+                       "value":  "恢復失敗：%s"
+                   },
+                   {
+                       "name":  "membersheet_restoring",
+                       "value":  "正在恢復…"
+                   },
+                   {
+                       "name":  "membersheet_subtitle",
+                       "value":  "一次購買，終身有效，解鎖全部會員權益"
+                   },
+                   {
+                       "name":  "membersheet_title",
+                       "value":  "終身會員"
+                   },
+                   {
+                       "name":  "membersheet_unlock_button",
+                       "value":  "立即解鎖  %s"
+                   },
+                   {
+                       "name":  "membersheet_unlocked",
+                       "value":  "終身會員已解鎖"
+                   },
+                    {
+                        "name":  "mine_about",
+                        "value":  "關於"
+                    },
+                    {
+                        "name":  "mine_join_qq_group",
+                        "value":  "加入QQ群"
+                    },
+                    {
+                        "name":  "mine_qq_group_copied",
+                        "value":  "未偵測到QQ，群號已複製"
+                    },
+                   {
+                       "name":  "mine_game_count",
+                       "value":  "%d 個遊戲 · %s"
+                   },
+                   {
+                       "name":  "mine_game_library",
+                       "value":  "遊戲庫"
+                   },
+                   {
+                       "name":  "mine_got_it",
+                       "value":  "知道了"
+                   },
+                   {
+                        "name":  "mine_guest",
+                        "value":  "訪客"
+                    },
+                    {
+                        "name":  "mine_change_avatar_hint",
+                        "value":  "點擊頭像可更換"
+                    },
+                   {
+                       "name":  "mine_language",
+                       "value":  "語言"
+                   },
+                   {
+                       "name":  "mine_pad_layout",
+                       "value":  "按鍵佈局"
+                   },
+                   {
+                       "name":  "mine_pad_layout_desc",
+                       "value":  "調整橫屏與豎屏下按鍵位置，對全部遊戲生效"
+                   },
+                   {
+                       "name":  "mine_psp_settings",
+                       "value":  "PSP 遊戲設定"
+                   },
+                   {
+                       "name":  "mine_psp_settings_desc",
+                       "value":  "渲染倍率、跳幀與紋理過濾，僅 PSP 遊戲生效"
+                   },
+                   {
+                       "name":  "mine_screen_filter",
+                       "value":  "畫面濾鏡"
+                   },
+                   {
+                       "name":  "mine_screen_filter_desc",
+                       "value":  "掃描線、CRT、點陣等復古畫面效果，全部遊戲生效"
+                   },
+                   {
+                       "name":  "mine_settings",
+                       "value":  "設定"
+                   },
+                   {
+                       "name":  "mine_settings_desc",
+                       "value":  "震動回饋、主題、封面下載、幀率與濾鏡"
+                   },
+                   {
+                       "name":  "mine_supported_formats",
+                       "value":  "支援的格式"
+                   },
+                   {
+                       "name":  "mine_theme",
+                       "value":  "主題"
+                   },
+                   {
+                       "name":  "mine_theme_desc",
+                       "value":  "跟隨系統、深色或淺色主題"
+                   },
+                   {
+                       "name":  "mine_title",
+                       "value":  "我的"
+                   },
+                   {
+                       "name":  "mine_view",
+                       "value":  "查看"
+                   },
+                   {
+                       "name":  "pad_button_select",
+                       "value":  "選擇"
+                   },
+                   {
+                       "name":  "pad_button_start",
+                       "value":  "開始"
+                   },
+                   {
+                       "name":  "pad_game_screen",
+                       "value":  "遊戲畫面"
+                   },
+                   {
+                       "name":  "pad_group_edit",
+                       "value":  "整組調整"
+                   },
+                   {
+                       "name":  "pad_hint",
+                       "value":  "預覽按真實螢幕等比縮放，與遊戲內佈局一致。拖動按鍵調整位置，橫屏與直屏各自獨立，對全部遊戲全局生效（自動保存）。"
+                   },
+                   {
+                       "name":  "pad_landscape",
+                       "value":  "橫屏佈局"
+                   },
+                   {
+                       "name":  "pad_portrait",
+                       "value":  "直屏佈局"
+                   },
+                   {
+                       "name":  "pad_reset_button",
+                       "value":  "重設當前佈局"
+                   },
+                   {
+                       "name":  "pad_reset_landscape_toast",
+                       "value":  "已重設橫屏佈局"
+                   },
+                   {
+                       "name":  "pad_reset_portrait_toast",
+                       "value":  "已重設直屏佈局"
+                   },
+                   {
+                       "name":  "pad_saved_toast",
+                       "value":  "佈局已保存（全局生效）"
+                   },
+                   {
+                       "name":  "pad_title",
+                       "value":  "按鍵佈局"
+                   },
+                   {
+                       "name":  "privacy_title",
+                       "value":  "隱私權政策"
+                   },
+                   {
+                       "name":  "psp_current_values",
+                       "value":  "當前取值：倍率 %s · 跳幀 %d · 過濾 %s"
+                   },
+                   {
+                       "name":  "psp_frameskip",
+                       "value":  "跳幀"
+                   },
+                   {
+                       "name":  "psp_frameskip_1",
+                       "value":  "跳 1 幀"
+                   },
+                   {
+                       "name":  "psp_frameskip_1_desc",
+                       "value":  "速度不足時輕度提速"
+                   },
+                   {
+                       "name":  "psp_frameskip_2",
+                       "value":  "跳 2 幀"
+                   },
+                   {
+                       "name":  "psp_frameskip_2_desc",
+                       "value":  "提速明顯，流暢度下降"
+                   },
+                   {
+                       "name":  "psp_frameskip_3",
+                       "value":  "跳 3 幀"
+                   },
+                   {
+                       "name":  "psp_frameskip_3_desc",
+                       "value":  "應急保速度，畫面明顯不連貫"
+                   },
+                   {
+                       "name":  "psp_frameskip_note",
+                       "value":  "遊戲速度不足時跳過部分幀的渲染換取速度，犧牲畫面流暢度。"
+                   },
+                   {
+                       "name":  "psp_frameskip_off",
+                       "value":  "關閉"
+                   },
+                   {
+                       "name":  "psp_frameskip_off_desc",
+                       "value":  "每幀都渲染，畫面最流暢"
+                   },
+                    {
+                        "name":  "psp_hint",
+                        "value":  "以下設定僅對 PSP 遊戲生效（PPSSPP 核心），啟動遊戲時應用。"
+                    },
+                    {
+                        "name":  "psp_inflight",
+                        "value":  "在飛渲染幀數"
+                    },
+                    {
+                        "name":  "psp_inflight_nobuffer",
+                        "value":  "不緩衝"
+                    },
+                    {
+                        "name":  "psp_inflight_nobuffer_desc",
+                        "value":  "渲染完立即呈現，延遲最低（預設）"
+                    },
+                    {
+                        "name":  "psp_inflight_note",
+                        "value":  "GPU 同時在手的渲染幀數，影響吞吐與延遲。增大可能引起音訊積壓，僅供進階使用者調整。"
+                    },
+                    {
+                        "name":  "psp_inflight_upto1",
+                        "value":  "至多 1 幀"
+                    },
+                    {
+                        "name":  "psp_inflight_upto1_desc",
+                        "value":  "允許緩衝 1 幀，吞吐更平穩"
+                    },
+                    {
+                        "name":  "psp_inflight_upto2",
+                        "value":  "至多 2 幀"
+                    },
+                    {
+                        "name":  "psp_inflight_upto2_desc",
+                        "value":  "吞吐最高，延遲與音訊積壓風險最大"
+                    },
+                    {
+                        "name":  "psp_msaa",
+                        "value":  "抗鋸齒 (MSAA)"
+                    },
+                    {
+                        "name":  "psp_msaa_2x",
+                        "value":  "2 倍"
+                    },
+                    {
+                        "name":  "psp_msaa_2x_desc",
+                        "value":  "輕度平滑畫面鋸齒"
+                    },
+                    {
+                        "name":  "psp_msaa_4x",
+                        "value":  "4 倍"
+                    },
+                    {
+                        "name":  "psp_msaa_4x_desc",
+                        "value":  "鋸齒明顯改善，效能開銷中等"
+                    },
+                    {
+                        "name":  "psp_msaa_8x",
+                        "value":  "8 倍"
+                    },
+                    {
+                        "name":  "psp_msaa_8x_desc",
+                        "value":  "畫面最平滑，效能開銷最大"
+                    },
+                    {
+                        "name":  "psp_msaa_note",
+                        "value":  "多重取樣抗鋸齒，僅 Vulkan 後端生效，重新啟動遊戲後應用。"
+                    },
+                    {
+                        "name":  "psp_msaa_off",
+                        "value":  "關閉"
+                    },
+                    {
+                        "name":  "psp_msaa_off_desc",
+                        "value":  "不啟用，效能最好（預設）"
+                    },
+                    {
+                        "name":  "psp_res_1x_desc",
+                       "value":  "PSP 原生解析度，效能最好"
+                   },
+                   {
+                       "name":  "psp_res_2x_desc",
+                       "value":  "畫質與效能的平衡點（推薦）"
+                   },
+                   {
+                       "name":  "psp_res_3x_desc",
+                       "value":  "更細膩，部分遊戲可能掉幀"
+                   },
+                   {
+                       "name":  "psp_res_4x_desc",
+                       "value":  "最清晰，對 GPU 要求最高"
+                   },
+                   {
+                       "name":  "psp_res_note",
+                       "value":  "以更高內部分辨率渲染 3D 畫面再縮放顯示，倍率越高畫面越細膩。"
+                   },
+                   {
+                       "name":  "psp_resolution",
+                       "value":  "渲染倍率"
+                   },
+                   {
+                       "name":  "psp_texture_auto",
+                       "value":  "自動"
+                   },
+                   {
+                       "name":  "psp_texture_auto_desc",
+                       "value":  "按遊戲原始設定，最還原（推薦）"
+                   },
+                   {
+                       "name":  "psp_texture_filtering",
+                       "value":  "紋理過濾"
+                   },
+                   {
+                       "name":  "psp_texture_linear",
+                       "value":  "線性"
+                   },
+                   {
+                       "name":  "psp_texture_linear_desc",
+                       "value":  "貼圖平滑，整體略發糊"
+                   },
+                   {
+                       "name":  "psp_texture_nearest",
+                       "value":  "近鄰"
+                   },
+                   {
+                       "name":  "psp_texture_nearest_desc",
+                       "value":  "像素邊緣銳利，復古像素風"
+                   },
+                    {
+                        "name":  "psp_texture_note",
+                        "value":  "3D 貼圖縮放顯示時的取樣方式，影響貼圖觀感。"
+                    },
+                    {
+                        "name":  "psp_texture_shader",
+                        "value":  "紋理著色器"
+                    },
+                    {
+                        "name":  "psp_texture_shader_2xbrz",
+                        "value":  "2xBRZ"
+                    },
+                    {
+                        "name":  "psp_texture_shader_2xbrz_desc",
+                        "value":  "輕度銳化放大，開銷小"
+                    },
+                    {
+                        "name":  "psp_texture_shader_4xbrz",
+                        "value":  "4xBRZ"
+                    },
+                    {
+                        "name":  "psp_texture_shader_4xbrz_desc",
+                        "value":  "銳化放大更明顯，開銷中等"
+                    },
+                    {
+                        "name":  "psp_texture_shader_mmpx",
+                        "value":  "MMPX"
+                    },
+                    {
+                        "name":  "psp_texture_shader_mmpx_desc",
+                        "value":  "像素風專用銳化，保留像素邊緣"
+                    },
+                    {
+                        "name":  "psp_texture_shader_note",
+                        "value":  "GPU 側紋理銳化縮放，僅 Vulkan 後端生效，優先於紋理縮放類型。"
+                    },
+                    {
+                        "name":  "psp_texture_shader_off",
+                        "value":  "關閉"
+                    },
+                    {
+                        "name":  "psp_texture_shader_off_desc",
+                        "value":  "不處理，效能最好（預設）"
+                    },
+                    {
+                        "name":  "psp_title",
+                       "value":  "PSP 遊戲設定"
+                   },
+                   {
+                       "name":  "romcard_cover_generate_failed",
+                       "value":  "封面生成失敗，請稍後重試"
+                   },
+                   {
+                       "name":  "romcard_cover_generated",
+                       "value":  "封面已生成"
+                   },
+                   {
+                       "name":  "romcard_cover_save_failed",
+                       "value":  "封面儲存失敗：%s"
+                   },
+                   {
+                       "name":  "romcard_cover_updated",
+                       "value":  "封面已更新"
+                   },
+                   {
+                       "name":  "romcard_custom_cover",
+                       "value":  "自訂封面"
+                   },
+                   {
+                       "name":  "romcard_delete",
+                       "value":  "刪除"
+                   },
+                   {
+                       "name":  "romcard_fetching_cover",
+                       "value":  "正在取得封面…"
+                   },
+                   {
+                       "name":  "romcard_frame_cover",
+                       "value":  "用遊戲畫面生成封面"
+                   },
+                   {
+                       "name":  "romcard_generating_cover",
+                       "value":  "正在生成封面…"
+                   },
+                   {
+                       "name":  "romcard_multi_delete",
+                       "value":  "多選刪除"
+                   },
+                   {
+                       "name":  "romcard_network_error",
+                       "value":  "網路異常，請檢查網路後重試"
+                   },
+                   {
+                       "name":  "romcard_no_cover",
+                       "value":  "線上庫暫無該遊戲封面，可長按選擇「自訂封面」"
+                   },
+                   {
+                       "name":  "romcard_refetch_cover",
+                       "value":  "重新取得封面"
+                   },
+                   {
+                       "name":  "romcard_switch_off",
+                       "value":  "「連網取得遊戲封面」開關已關閉，可在設定頁開啟"
+                   },
+                   {
+                       "name":  "romrow_cover_generate_failed",
+                       "value":  "封面生成失敗，請稍後重試"
+                   },
+                   {
+                       "name":  "romrow_cover_generated",
+                       "value":  "封面已生成"
+                   },
+                   {
+                       "name":  "romrow_cover_save_failed",
+                       "value":  "封面儲存失敗：%s"
+                   },
+                   {
+                       "name":  "romrow_cover_updated",
+                       "value":  "封面已更新"
+                   },
+                   {
+                       "name":  "romrow_custom_cover",
+                       "value":  "自訂封面"
+                   },
+                   {
+                       "name":  "romrow_delete",
+                       "value":  "刪除"
+                   },
+                   {
+                       "name":  "romrow_fetching_cover",
+                       "value":  "正在取得封面…"
+                   },
+                   {
+                       "name":  "romrow_frame_cover",
+                       "value":  "用遊戲畫面生成封面"
+                   },
+                   {
+                       "name":  "romrow_generating_cover",
+                       "value":  "正在生成封面…"
+                   },
+                   {
+                       "name":  "romrow_multi_delete",
+                       "value":  "多選刪除"
+                   },
+                   {
+                       "name":  "romrow_network_error",
+                       "value":  "網路異常，請檢查網路後重試"
+                   },
+                   {
+                       "name":  "romrow_no_cover",
+                       "value":  "線上庫暫無該遊戲封面，可長按選擇「自訂封面」"
+                   },
+                   {
+                       "name":  "romrow_refetch_cover",
+                       "value":  "重新取得封面"
+                   },
+                   {
+                       "name":  "romrow_switch_off",
+                       "value":  "「連網取得遊戲封面」開關已關閉，可在設定頁開啟"
+                   },
+                   {
+                       "name":  "settings_fetch_artwork",
+                       "value":  "聯網獲取遊戲封面"
+                   },
+                   {
+                       "name":  "settings_fetch_artwork_desc",
+                       "value":  "從開源社群資料庫下載封面，僅本機快取顯示"
+                   },
+                   {
+                       "name":  "settings_show_fps",
+                       "value":  "遊戲幀率顯示"
+                   },
+                   {
+                       "name":  "settings_show_fps_desc",
+                       "value":  "在遊戲介面顯示運行幀率，全局生效"
+                   },
+                   {
+                       "name":  "settings_title",
+                       "value":  "設定"
+                   },
+                   {
+                       "name":  "settings_vibration",
+                       "value":  "按鍵震動回饋"
+                   },
+                   {
+                       "name":  "settings_vibration_desc",
+                       "value":  "遊戲內虛擬手柄按鍵按下時震動"
+                   },
+                   {
+                       "name":  "settings_vibration_high",
+                       "value":  "高"
+                   },
+                   {
+                       "name":  "settings_vibration_low",
+                       "value":  "低"
+                   },
+                   {
+                       "name":  "settings_vibration_mid",
+                       "value":  "中"
+                   },
+                   {
+                       "name":  "theme_hint",
+                       "value":  "選擇應用主題，切換後立即生效。"
+                   },
+                   {
+                       "name":  "theme_mode_auto",
+                       "value":  "跟隨系統"
+                   },
+                   {
+                       "name":  "theme_mode_auto_desc",
+                       "value":  "隨系統深淺色自動切換"
+                   },
+                   {
+                       "name":  "theme_mode_dark",
+                       "value":  "深色模式"
+                   },
+                   {
+                       "name":  "theme_mode_dark_desc",
+                       "value":  "強制使用深色主題，夜間更護眼"
+                   },
+                   {
+                       "name":  "theme_mode_light",
+                       "value":  "淺色模式"
+                   },
+                   {
+                       "name":  "theme_mode_light_desc",
+                       "value":  "強制使用淺色主題，日間更清晰"
+                   },
+                   {
+                       "name":  "theme_page_title",
+                       "value":  "主題設定"
+                   }
+               ]
+}

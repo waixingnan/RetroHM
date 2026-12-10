@@ -7,6 +7,7 @@
 
 import { fileIo as fs } from '@kit.CoreFileKit';
 import { ConfigurationConstant, common } from '@kit.AbilityKit';
+import { i18n } from '@kit.LocalizationKit';
 import { PadOffsets, defaultPadOffsets, sanitizePadOffsets } from './GameUtil';
 
 /** AppSettingsData —— 应用级设置数据模型 */
@@ -22,6 +23,7 @@ export interface AppSettingsData {
   avatarIndex: number; // 「我的」页动物头像索引（-1 未分配，首次进入随机分配）
   padOffsetsLandscape: PadOffsets; // 全局按键布局：横屏方向各按键位置偏移（全部游戏生效）
   padOffsetsPortrait: PadOffsets; // 全局按键布局：竖屏方向各按键位置偏移（全部游戏生效）
+  language: string; // 应用语言偏好：'system' 跟随系统 | 'zh-Hans' 简体中文 | 'zh-Hant' 繁体中文 | 'en' 英文（默认跟随系统）
 }
 
 /** 默认应用设置 */
@@ -38,6 +40,7 @@ export function defaultAppSettings(): AppSettingsData {
     avatarIndex: -1,
     padOffsetsLandscape: defaultPadOffsets(),
     padOffsetsPortrait: defaultPadOffsets(),
+    language: 'system',
   };
 }
 
@@ -85,6 +88,10 @@ export function loadAppSettings(filesDir: string): AppSettingsData {
     }
     if (raw.padOffsetsPortrait !== undefined && raw.padOffsetsPortrait !== null) {
       sanitizePadOffsets(raw.padOffsetsPortrait, result.padOffsetsPortrait);
+    }
+    // PSP 游戏设置（仅 PPSSPP 核心读取；非法值回落默认）
+    if (raw.language === 'system' || raw.language === 'zh-Hans' || raw.language === 'zh-Hant' || raw.language === 'en') {
+      result.language = raw.language;
     }
   } catch (error) {
     // 解析失败时使用默认设置
@@ -142,15 +149,25 @@ export function screenFilterIdOf(name: string): number {
 /**
  * 画面滤镜名称 → 用户可见名称（设置页展示用）。
  */
-export function screenFilterLabelOf(name: string): string {
+export function screenFilterLabelOf(name: string): ResourceStr {
   if (name === 'scanline') {
-    return '扫描线';
+    return $r('app.string.common_filter_scanline');
   }
   if (name === 'crt') {
-    return 'CRT';
+    return $r('app.string.common_filter_crt');
   }
   if (name === 'dotmatrix') {
-    return '点阵';
+    return $r('app.string.common_filter_dotmatrix');
   }
-  return '关闭';
+  return $r('app.string.common_filter_off');
+}
+
+export function applyAppLanguage(language: string): void {
+  try {
+    // 'system' 跟随系统语言：系统接口以 'default' 表示随系统
+    const target = language === 'system' ? 'default' : language;
+    i18n.System.setAppPreferredLanguage(target);
+  } catch (error) {
+    // 设置失败时忽略，保持当前语言
+  }
 }

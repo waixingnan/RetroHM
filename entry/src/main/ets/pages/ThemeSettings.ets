@@ -5,22 +5,26 @@
  */
 
 import { loadAppSettings, saveAppSettings, applyThemeMode } from '../common/AppSettingsUtil';
+import { applyStatusBarColor } from '../common/StatusBarUtil';
 
 /** ThemeOption —— 主题模式选项条目 */
 interface ThemeOption {
-  label: string;       // 展示名称（跟随系统/深色模式/浅色模式）
-  value: string;       // 模式值（auto/dark/light）
-  description: string; // 效果描述
-  icon: string;        // 示意图标字符
-  swatch: string;      // 示意色块底色
+  label: ResourceStr;       // 展示名称（跟随系统/深色模式/浅色模式）
+  value: string;            // 模式值（auto/dark/light）
+  description: ResourceStr; // 效果描述
+  icon: string;             // 示意图标字符
+  swatch: string;           // 示意色块底色
 }
 
 /** 主题模式选项清单（顺序即展示顺序） */
 const THEME_OPTIONS: ThemeOption[] = [
-  { label: '跟随系统', value: 'auto', description: '随系统深浅色自动切换', icon: '◐', swatch: '#6E7686' },
-  { label: '深色模式', value: 'dark', description: '强制使用深色主题，夜间更护眼', icon: '☾', swatch: '#1C1C1E' },
-  { label: '浅色模式', value: 'light', description: '强制使用浅色主题，日间更清晰', icon: '☀', swatch: '#F2F2F7' },
+  { label: $r('app.string.theme_mode_auto'), value: 'auto', description: $r('app.string.theme_mode_auto_desc'), icon: '◐', swatch: '#6E7686' },
+  { label: $r('app.string.theme_mode_dark'), value: 'dark', description: $r('app.string.theme_mode_dark_desc'), icon: '☾', swatch: '#1C1C1E' },
+  { label: $r('app.string.theme_mode_light'), value: 'light', description: $r('app.string.theme_mode_light_desc'), icon: '☀', swatch: '#F2F2F7' },
 ];
+
+/** 按压反馈时长（行背景高亮，文字不变色不位移，避免闪烁/跳动） */
+const PRESSED_DURATION = 100;
 
 /** 路由表 buildMethod（router_map.json → ThemeSettingsBuilder） */
 @Builder
@@ -34,6 +38,8 @@ struct ThemeSettings {
   @Local themeMode: string = 'auto';
   /** 应用沙箱 files 目录（持久化用） */
   private filesDir: string = '';
+  /** 当前按压的行 key（'' 无按压；驱动行高亮反馈） */
+  @Local pressedKey: string = '';
 
   aboutToAppear(): void {
     this.filesDir = getContext(this).filesDir;
@@ -47,6 +53,17 @@ struct ThemeSettings {
     current.themeMode = mode;
     saveAppSettings(this.filesDir, current);
     applyThemeMode(getContext(this).getApplicationContext(), mode);
+    // 深浅色切换后状态栏颜色需与新页面背景保持一致
+    applyStatusBarColor(getContext(this));
+  }
+
+  /** 按压反馈：Down 记录按下行（行高亮），Up/Cancel 释放 */
+  private pressFeedback(event: TouchEvent, key: string): void {
+    if (event.type === TouchType.Down) {
+      this.pressedKey = key;
+    } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
+      this.pressedKey = '';
+    }
   }
 
   build() {
@@ -93,6 +110,11 @@ struct ThemeSettings {
                 }
                 .width('100%')
                 .padding({ left: 14, right: 14, top: 12, bottom: 12 })
+                .backgroundColor(this.pressedKey === option.value ? $r('app.color.item_pressed_background') : Color.Transparent)
+                .animation({ duration: PRESSED_DURATION, curve: Curve.FastOutSlowIn })
+                .onTouch((event: TouchEvent) => {
+                  this.pressFeedback(event, option.value);
+                })
                 .onClick(() => {
                   this.selectTheme(option.value);
                 })
@@ -108,9 +130,10 @@ struct ThemeSettings {
           .width('100%')
           .borderRadius(12)
           .backgroundColor($r('app.color.card_background'))
+          .clip(true)
 
           // ---------- 说明 ----------
-          Text('选择应用主题，切换后立即生效。')
+          Text($r('app.string.theme_hint'))
             .fontSize(12)
             .fontColor($r('app.color.text_secondary'))
             .width('100%')
@@ -125,7 +148,11 @@ struct ThemeSettings {
       .width('100%')
       .height('100%')
     }
-    .title('主题设置')
+    .title($r('app.string.theme_page_title'))
     .backgroundColor($r('app.color.page_background'))
+    // 进入时恢复不透明状态栏（与页面底色一致），避免继承沉浸页签的透明状态栏
+    .onShown(() => {
+      applyStatusBarColor(getContext(this));
+    })
   }
 }

@@ -1,11 +1,6 @@
 {
   "routerMap": [
     {
-      "buildFunction": "ScreenFilterBuilder",
-      "name": "ScreenFilter",
-      "pageSourceFile": "src/main/ets/pages/ScreenFilter.ets"
-    },
-    {
       "buildFunction": "SettingsBuilder",
       "name": "Settings",
       "pageSourceFile": "src/main/ets/pages/Settings.ets"
@@ -14,6 +9,11 @@
       "buildFunction": "ThemeSettingsBuilder",
       "name": "ThemeSettings",
       "pageSourceFile": "src/main/ets/pages/ThemeSettings.ets"
+    },
+    {
+      "buildFunction": "LanguageSettingsBuilder",
+      "name": "LanguageSettings",
+      "pageSourceFile": "src/main/ets/pages/LanguageSettings.ets"
     },
     {
       "buildFunction": "PadLayoutBuilder",

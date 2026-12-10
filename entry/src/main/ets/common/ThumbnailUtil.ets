@@ -43,8 +43,8 @@ const THUMB_URL_BASES: string[] = [
   'https://thumbnails.libretro.com/',
 ];
 
-/** 扩展名 → libretro 缩略图库系统目录（与核心清单一致） */
-function systemDirOf(ext: string): string {
+/** 扩展名/核心 → libretro 缩略图库系统目录（与核心清单一致；iso 需按核心区分） */
+function systemDirOf(ext: string, coreId: string): string {
   switch (ext) {
     case 'gb':
     case 'dmg':
@@ -576,7 +576,7 @@ async function downloadThumbnail(filesDir: string, rom: RomEntry,
   outcome: FetchOutcome): Promise<boolean> {
   const baseName = saveBaseName(rom.name);
   const ext = extensionOf(rom.name);
-  const systemDir = systemDirOf(ext);
+  const systemDir = systemDirOf(ext, rom.coreId);
   if (await fetchThumbnail(filesDir, rom.name, systemDir, baseName, outcome)) {
     return true;
   }
@@ -698,8 +698,6 @@ function ensureThumbnailDetail(filesDir: string, rom: RomEntry): Promise<ThumbFe
     hilog.info(LOG_DOMAIN, LOG_TAG, 'thumb cached: %{public}s', rom.name);
     return Promise.resolve(ThumbFetchResult.SUCCESS);
   }
-  // 【联网下载海报功能已屏蔽】未命中本地缓存时不再联网下载，原下载入队逻辑见下方注释
-  /*
   if (!loadAppSettings(filesDir).fetchArtwork) {
     hilog.info(LOG_DOMAIN, LOG_TAG, 'thumb skip (switch off): %{public}s', rom.name);
     return Promise.resolve(ThumbFetchResult.SWITCH_OFF);
@@ -740,8 +738,6 @@ function ensureThumbnailDetail(filesDir: string, rom: RomEntry): Promise<ThumbFe
       }
     });
   });
-  */
-  return Promise.resolve(ThumbFetchResult.NOT_FOUND);
 }
 
 /**
