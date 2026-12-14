@@ -46,5 +46,4 @@ target_compile_options(retrohost PRIVATE -O2)
 # ---------- 4 个模拟核心 ----------
 include(cores/gambatte/core.cmake)
 include(cores/fceumm/core.cmake)
-include(cores/snes9x/core.cmake)
-include(cores/gplusgx/core.cmake)
+include(cores/mgba/core.cmake)

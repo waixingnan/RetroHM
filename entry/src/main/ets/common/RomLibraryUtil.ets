@@ -26,9 +26,7 @@ export interface RomEntry {
 const ROM_EXTENSIONS: string[] = [
   'gb', 'gbc', 'dmg', 'sgb',
   'nes', 'fds', 'unf', 'unif', 'qd',
-  'smc', 'sfc', 'swc', 'fig',
-  'md', 'gen', 'smd', 'bin', 'cue', 'iso',
-  'zip',
+  'gba',
 ];
 
 /** 支持格式说明（用于不支持文件的弹窗提示；zip 压缩包会自动解压提取） */
@@ -53,17 +51,10 @@ export function coreForExtension(ext: string): string {
     case 'unif':
     case 'qd':
       return 'fceumm';
-    case 'smc':
-    case 'sfc':
-    case 'swc':
-    case 'fig':
-      return 'snes9x';
-    case 'zip':
-      // 压缩包：需先解压再按内部 ROM 扩展名归类
-      return '';
+    case 'gba':
+      return 'mgba';
     default:
-      // md/gen/smd/bin/cue/iso 等 MD 系列扩展
-      return 'gplusgx';
+      return '';
   }
 }
 
@@ -80,9 +71,7 @@ export interface RomCategory {
 const CONSOLE_ROM_EXTENSIONS: string[] = [
   'gb', 'gbc', 'dmg', 'sgb',
   'nes', 'fds', 'unf', 'unif', 'qd',
-  'smc', 'sfc', 'swc', 'fig',
-  'md', 'gen', 'smd',
-  'cue'
+  'gba'
 ];
 
 /** 解压产物中是否含主机 ROM 扩展名文件（有则按普通压缩包提取） */
@@ -100,8 +89,7 @@ export function containsConsoleRom(entryNames: string[]): boolean {
 export const ROM_CATEGORIES: RomCategory[] = [
   { label: 'GB/GBC', coreId: 'gambatte' },
   { label: 'FC/NES', coreId: 'fceumm' },
-  { label: 'SFC/SNES', coreId: 'snes9x' },
-  { label: 'MD', coreId: 'gplusgx' },
+  { label: 'GBA', coreId: 'mgba' },
 ];
 
 /** GB 系列内部标题偏移（0x134，16 字节区域） */

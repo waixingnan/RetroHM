@@ -47,8 +47,7 @@ const std::vector<CoreDescriptor>& EmuHost::GetCoreList()
     static const std::vector<CoreDescriptor> cores = {
         { "gambatte", "Gambatte (GB/GBC)", "libgambatte_libretro.so", "gb|gbc|dmg|sgb" },
         { "fceumm", "FCEUmm (FC/NES)", "libfceumm_libretro.so", "nes|fds|unf|unif|qd" },
-        { "snes9x", "Snes9x (SFC/SNES)", "libsnes9x_libretro.so", "smc|sfc|swc|fig" },
-        { "gplusgx", "Genesis Plus GX (MD)", "libgenesis_plus_gx_libretro.so", "md|gen|smd|bin|cue|iso" },
+        { "mgba", "mGBA (GBA)", "mgba_libretro.so", "gba" },
     };
     return cores;
 }

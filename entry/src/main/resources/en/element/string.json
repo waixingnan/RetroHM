@@ -1,6 +1,14 @@
 {
     "string":  [
                    {
+                       "name":  "about_license_title",
+                       "value":  "Open-source license"
+                   },
+                   {
+                       "name":  "about_license_desc",
+                       "value":  "This app is released as open source under GNU GPL-3.0. Built-in cores: Gambatte (GPL-2.0), FCEUmm (GPL-2.0-or-later), mGBA (MPL-2.0); full source code is provided with each release."
+                   },
+                   {
                        "name":  "mine_language_desc",
                        "value":  "Follow system, Simplified Chinese, Traditional Chinese, English"
                    },
@@ -182,7 +190,7 @@
                    },
                    {
                        "name":  "common_formats_hint",
-                       "value":  "GB/GBC: gb gbc dmg sgb\nFC/NES: nes fds unf unif qd\nSFC/SNES: smc sfc swc fig\nMD: md gen smd bin cue iso\nzip archives are extracted automatically"
+                       "value":  "GB/GBC: gb gbc dmg sgb\nFC/NES: nes fds unf unif qd\nGBA: gba"
                    },
                    {
                        "name":  "detail_auto_save",

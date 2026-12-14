@@ -17,7 +17,7 @@
 import retrohost from 'libretrohost.so';
 // 文档选择器与文件 IO（免权限访问用户选择的文件）
 import { fileIo as fs, picker } from '@kit.CoreFileKit';
-import { zlib, commonEventManager, BusinessError } from '@kit.BasicServicesKit';
+import { commonEventManager, BusinessError } from '@kit.BasicServicesKit';
 import { common } from '@kit.AbilityKit';
 import { privacyManager } from '@kit.AppGalleryKit';
 import { promptAction, SymbolGlyphModifier } from '@kit.ArkUI';
@@ -286,52 +286,6 @@ struct Index {
     });
   }
 
-  /**
-   * 解压 zip 压缩包并导入其中受支持的 ROM。
-   * 返回成功导入的 ROM 数量；压缩包损坏/非 zip 时抛出异常。
-   */
-  private async extractZipAndImport(uri: string, maxCount: number): Promise<number> {
-    const context = getContext(this);
-    const workDir = `${context.cacheDir}/rom_import`;
-    // 清理上次残留的临时目录（异步删除，避免大目录递归删除阻塞主线程）
-    if (fs.accessSync(workDir)) {
-      await fs.rmdir(workDir);
-    }
-    fs.mkdirSync(workDir, true);
-    try {
-      // 1. 压缩包拷入沙箱（zlib 仅支持沙箱路径；异步分块不阻塞主线程）
-      const zipPath = `${workDir}/archive.zip`;
-      await this.copyUriToPath(uri, zipPath);
-      // 2. 解压到临时目录（保留内部子目录结构）
-      // 注意：zlib.decompressFile 要求目标目录必须预先存在（否则报 900002）
-      const extractDir = `${workDir}/extracted`;
-      fs.mkdirSync(extractDir, true);
-      await zlib.decompressFile(zipPath, extractDir);
-      // 3. 递归遍历解压产物（recursion 返回以 / 开头的文件相对路径；异步遍历不阻塞主线程）
-      const entries: string[] = await fs.listFile(extractDir, { recursion: true });
-      // 3a. 普通压缩包：导入其中受支持的单文件 ROM
-      let imported = 0;
-      for (const entry of entries) {
-        if (imported >= maxCount) {
-          break; // 达到本次导入上限（免费版剩余名额）
-        }
-        const baseName = entry.split('/').pop() ?? '';
-        if (!isSupportedRom(baseName)) {
-          continue;
-        }
-        if (await this.copyRomIntoSandbox(`${extractDir}${entry}`, baseName)) {
-          imported++;
-        }
-      }
-      return imported;
-    } finally {
-      // 4. 无论成败清理临时目录（异步删除，避免大目录递归删除阻塞主线程）
-      if (fs.accessSync(workDir)) {
-        await fs.rmdir(workDir);
-      }
-    }
-  }
-
   /** 会员导入限制是否生效（终身会员或 24 小时开发者临时解锁期内不限制） */
   private memberLimited(): boolean {
     // 【会员收费已屏蔽】不限制导入数量
@@ -425,28 +379,7 @@ struct Index {
         }
         this.importProgressName = fileName;
         const ext = extensionOf(fileName);
-        if (ext === 'zip') {
-          // zip 压缩包：解压提取其中的 ROM
-          if (quota <= 0) {
-            limitReached.push(fileName); // 免费名额已用完
-          } else {
-            try {
-              const extracted = await this.extractZipAndImport(uri, quota);
-              if (extracted > 0) {
-                imported += extracted;
-                quota -= extracted;
-              } else {
-                // 解压成功但压缩包内没有受支持的 ROM：提示不支持，不整包导入
-                // （原街机 romset 整包导入逻辑已随 FBNeo 核心一并移除）
-                zipFailed.push(fileName);
-              }
-            } catch (error) {
-              const err = error as BusinessError;
-              console.error(`[RetroHM] extract zip ${fileName} failed: ${err.code} ${err.message}`);
-              zipFailed.push(fileName); // 损坏或非 zip 格式
-            }
-          }
-        } else if (!isSupportedRom(fileName)) {
+        if (!isSupportedRom(fileName)) {
           unsupported.push(fileName);
         } else if (quota <= 0) {
           limitReached.push(fileName); // 免费名额已用完

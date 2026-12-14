@@ -78,7 +78,7 @@ export function loadAppSettings(filesDir: string): AppSettingsData {
     if (raw.padOffsetsPortrait !== undefined && raw.padOffsetsPortrait !== null) {
       sanitizePadOffsets(raw.padOffsetsPortrait, result.padOffsetsPortrait);
     }
-    // PSP 游戏设置（仅 PPSSPP 核心读取；非法值回落默认）
+    // 应用语言偏好（system / zh-Hans / zh-Hant / en；非法值回落默认）
     if (raw.language === 'system' || raw.language === 'zh-Hans' || raw.language === 'zh-Hant' || raw.language === 'en') {
       result.language = raw.language;
     }

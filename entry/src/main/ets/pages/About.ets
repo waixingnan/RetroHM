@@ -20,8 +20,7 @@ interface CoreCredit {
 const CORE_CREDITS: CoreCredit[] = [
   { label: 'GB/GBC', name: 'Gambatte' },
   { label: 'FC/NES', name: 'FCEUmm' },
-  { label: 'SFC/SNES', name: 'Snes9x' },
-  { label: 'MD', name: 'Genesis Plus GX' },
+  { label: 'GBA', name: 'mGBA' },
 ];
 
 /** 按压反馈时长（行背景高亮，文字不变色不位移，避免闪烁/跳动） */
@@ -188,6 +187,25 @@ struct About {
           .width('100%')
           .borderRadius(12)
           .backgroundColor($r('app.color.card_background'))
+          .alignItems(HorizontalAlign.Start)
+
+          // ---------- 开源许可 ----------
+          Column({ space: 6 }) {
+            Text($r('app.string.about_license_title'))
+              .fontSize(15)
+              .fontWeight(FontWeight.Medium)
+              .fontColor($r('app.color.text_primary'))
+              .width('100%')
+            Text($r('app.string.about_license_desc'))
+              .fontSize(12)
+              .fontColor($r('app.color.text_secondary'))
+              .lineHeight(18)
+              .width('100%')
+          }
+          .width('100%')
+          .borderRadius(12)
+          .backgroundColor($r('app.color.card_background'))
+          .padding(14)
           .alignItems(HorizontalAlign.Start)
 
           // ---------- 隐私政策入口 ----------

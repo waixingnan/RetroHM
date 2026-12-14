@@ -43,7 +43,7 @@ const THUMB_URL_BASES: string[] = [
   'https://thumbnails.libretro.com/',
 ];
 
-/** 扩展名/核心 → libretro 缩略图库系统目录（与核心清单一致；iso 需按核心区分） */
+/** 扩展名/核心 → libretro 缩略图库系统目录（与当前内置核心一致） */
 function systemDirOf(ext: string, coreId: string): string {
   switch (ext) {
     case 'gb':
@@ -59,14 +59,10 @@ function systemDirOf(ext: string, coreId: string): string {
       return 'Nintendo - Nintendo Entertainment System';
     case 'fds':
       return 'Nintendo - Family Computer Disk System';
-    case 'smc':
-    case 'sfc':
-    case 'swc':
-    case 'fig':
-      return 'Nintendo - Super Nintendo Entertainment System';
+    case 'gba':
+      return 'Nintendo - Game Boy Advance';
     default:
-      // md/gen/smd/bin/cue/iso 等 MD 系列扩展
-      return 'Sega - Mega Drive - Genesis';
+      return '';
   }
 }
 
@@ -577,6 +573,9 @@ async function downloadThumbnail(filesDir: string, rom: RomEntry,
   const baseName = saveBaseName(rom.name);
   const ext = extensionOf(rom.name);
   const systemDir = systemDirOf(ext, rom.coreId);
+  if (systemDir === '') {
+    return false; // 未知平台（无对应封面库目录）：跳过网络请求
+  }
   if (await fetchThumbnail(filesDir, rom.name, systemDir, baseName, outcome)) {
     return true;
   }

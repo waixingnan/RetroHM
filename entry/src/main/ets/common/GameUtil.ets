@@ -391,14 +391,10 @@ export function coreLabelOf(coreId: string): string {
       return 'GB/GBC';
     case 'fceumm':
       return 'FC/NES';
-    case 'snes9x':
-      return 'SFC/SNES';
-    case 'ppsspp':
-      return 'PSP';
-    case 'fbneo':
-      return 'ARCADE';
+    case 'mgba':
+      return 'GBA';
     default:
-      return 'MD';
+      return '';
   }
 }
 

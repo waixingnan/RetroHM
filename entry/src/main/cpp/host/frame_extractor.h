@@ -13,7 +13,7 @@
 /**
  * 提取 ROM 内画面帧为 PNG 封面。
  * filesDir   应用沙箱 files 目录（核心 SYSTEM/SAVE 目录）
- * coreId     核心标识（gambatte/fceumm/snes9x/gplusgx）
+ * coreId     核心标识（gambatte/fceumm/mgba）
  * romPath    ROM 绝对路径
  * frames     运行帧数（如 300 ≈ 5 秒游戏画面，多落在标题画面）
  * outPngPath 输出 PNG 路径（由 ArkTS 指定为封面缓存路径）
