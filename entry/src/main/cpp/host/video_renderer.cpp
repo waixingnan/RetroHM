@@ -97,9 +97,14 @@ static inline void BuildRowLut(uint32_t factor, uint8_t* lut)
     }
 }
 
-void VideoRenderer::SetWindow(void* window, uint64_t surfaceWidth, uint64_t surfaceHeight)
+VideoRenderer::~VideoRenderer()
 {
-    DestroyWindow(); // 幂等：重复绑定时先解除旧窗口引用
+    // 模块卸载路径：释放 EGL/GL 资源；窗口归 XComponent 所有，不在此销毁
+    gl_.Shutdown();
+}
+
+void VideoRenderer::SetWindow(void* window, uint64_t surfaceWidth, uint64_t surfaceHeight)
+{    DestroyWindow(); // 幂等：重复绑定时先解除旧窗口引用
     if (window == nullptr) {
         return;
     }
@@ -116,6 +121,8 @@ void VideoRenderer::SetWindow(void* window, uint64_t surfaceWidth, uint64_t surf
     }
     OH_LOG_INFO(LOG_APP, "native window ready (%{public}llu x %{public}llu)",
         static_cast<unsigned long long>(surfaceWidth), static_cast<unsigned long long>(surfaceHeight));
+    // GPU 路径同步窗口：EGL surface 在渲染线程首次渲染时创建
+    gl_.SetWindow(window, surfaceWidth, surfaceHeight);
 }
 
 void VideoRenderer::UpdateSurfaceSize(uint64_t surfaceWidth, uint64_t surfaceHeight)
@@ -148,6 +155,8 @@ void VideoRenderer::SetDisplayParams(double scale, int ratioMode)
     }
     displayScale_.store(scale, std::memory_order_relaxed);
     ratioMode_.store(ratioMode, std::memory_order_relaxed);
+    // GPU 路径共享同一组夹紧后的参数
+    gl_.SetDisplayParams(scale, ratioMode);
     OH_LOG_INFO(LOG_APP, "display params: scale %{public}.2f ratio %{public}d", scale, ratioMode);
 }
 
@@ -165,6 +174,8 @@ void VideoRenderer::SetScreenFilter(int filterId, double intensity)
     }
     filterId_.store(filterId, std::memory_order_relaxed);
     filterIntensity_.store(intensity, std::memory_order_relaxed);
+    // GPU 路径共享同一组夹紧后的参数
+    gl_.SetScreenFilter(filterId, intensity);
     OH_LOG_INFO(LOG_APP, "screen filter: id %{public}d intensity %{public}.2f", filterId, intensity);
 }
 
@@ -172,9 +183,17 @@ void VideoRenderer::DestroyWindow()
 {
     // 窗口由 XComponent 创建并持有，此处仅解除引用；
     // 调用 OH_NativeWindow_DestroyNativeWindow 会销毁不属于自己的窗口
+    gl_.DestroyWindow();
     window_ = nullptr;
     bufWidth_ = 0;
     bufHeight_ = 0;
+}
+
+void VideoRenderer::ReleaseGl()
+{
+    // 由模拟运行线程在退出循环后调用：此时 context 仍绑定在本线程，
+    // 可以安全释放 EGL surface/context，避免页面销毁后残留失效引用
+    gl_.Shutdown();
 }
 
 void VideoRenderer::EnsureGeometry(unsigned width, unsigned height)
@@ -197,6 +216,12 @@ void VideoRenderer::EnsureGeometry(unsigned width, unsigned height)
 void VideoRenderer::RenderFrame(const void* data, unsigned width, unsigned height,
     size_t pitch, enum retro_pixel_format fmt)
 {
+    // GPU 路径优先接管：EGL 可用时由它完成缩放与滤镜，单帧 CPU 成本从
+    // 全屏像素填充降到一次小纹理上传。返回 false 表示不可用（初始化失败或
+    // 窗口未就绪），继续走下方 CPU 软件路径兜底。
+    if (gl_.RenderFrame(data, width, height, pitch, fmt)) {
+        return;
+    }
     // 重复帧（data 为 null）或无窗口时跳过，保持上一帧显示
     if (window_ == nullptr || data == nullptr || width == 0 || height == 0) {
         return;

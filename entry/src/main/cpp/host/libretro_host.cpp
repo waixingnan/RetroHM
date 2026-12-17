@@ -258,6 +258,17 @@ bool EmuHost::LoadRom(const std::string& romPath, std::string& err)
     retro_system_av_info avInfo {};
     coreGetSystemAvInfo_(&avInfo);
     const int32_t sampleRate = static_cast<int32_t>(avInfo.timing.sample_rate);
+    // 保存核心目标帧率：RunLoop 以它为时间基准，音频水位只做漂移校正
+    if (avInfo.timing.fps >= 1.0 && avInfo.timing.fps <= 1000.0) {
+        coreFps_ = avInfo.timing.fps;
+    }
+    if (sampleRate > 0) {
+        audioRate_ = static_cast<double>(sampleRate);
+    }
+    // 新对局：重置音频源速率探测（不同核心的实际输出率可能不同）
+    audioRateLocked_ = false;
+    audioRateProbeMax_ = 0;
+    audioRateProbeCount_ = 0;
     if (sampleRate > 0 && !audio_->Start(sampleRate, 2, 80)) {
         OH_LOG_WARN(LOG_APP, "audio start failed, run without audio pacing");
     }
@@ -273,6 +284,10 @@ void EmuHost::Start()
     if (running_.load()) {
         return; // 已在运行：幂等
     }
+    // 防御：旧线程若因异常路径未 join，直接赋值 std::thread 会触发 terminate
+    if (runThread_.joinable()) {
+        runThread_.join();
+    }
     running_.store(true);
     paused_.store(false);
     audio_->SetDiscard(false);
@@ -281,6 +296,11 @@ void EmuHost::Start()
 
 void EmuHost::Stop()
 {
+    // 幂等：页面退出会经 exitGame 与 aboutToDisappear 各调一次 stop，
+    // 第二次时模拟已停止、对局已卸载，直接返回避免重复访问核心资源
+    if (!running_.load() && romPath_.empty() && !runThread_.joinable()) {
+        return;
+    }
     // 顺序很关键：先置停止标志 + 音频丢弃模式（避免运行线程阻塞在音频缓冲），
     // 再 join 线程，最后落盘 SRAM 并停音频。
     running_.store(false);
@@ -338,49 +358,87 @@ void EmuHost::SetScreenFilter(int filterId, double intensity)
 
 void EmuHost::RunLoop()
 {
+    // 帧时序策略：以核心声明的 fps 做时间驱动，音频缓冲水位只做慢速漂移校正。
+    // 旧实现「缓冲高水位 + 2ms 轮询等待」在 OHOS 上会把等待放大数倍
+    //（实测 60fps 的 GBA 被压到 30fps），因此改为按时间戳推进：
+    // 每帧推进一步，只有水位异常时才提前或推迟。
+    using Clock = std::chrono::steady_clock;
+    const double frameSec = 1.0 / (coreFps_ > 1.0 ? coreFps_ : 60.0);
+    const auto frameStep = std::chrono::duration_cast<Clock::duration>(
+        std::chrono::duration<double>(frameSec));
+
     // 安全兜底：核心长时间不产音频时按 ~2ms/帧限速，避免空转烧 CPU
     uint32_t framesSinceAudio = 0;
-    // 每秒性能统计（诊断卡顿用）：帧数 / 帧耗时累计 / 上次统计时间 / 上次欠载计数
+    // 每秒性能统计（诊断卡顿用）：帧数 / 帧耗时累计 / 上次欠载与回调计数
     uint32_t statFrames = 0;
     double statRunMs = 0.0;
-    auto statBegin = std::chrono::steady_clock::now();
+    auto statBegin = Clock::now();
     size_t lastUnderruns = audio_->Underruns();
     size_t lastCallbacks = audio_->Callbacks();
     uint64_t lastVideoFrames = videoFrames_.load();
     uint64_t lastVideoNs = videoNs_.load();
-    // 水位限速：缓冲水位高于高水位时等待音频消费，低于时连续模拟补帧。
-    // 旧实现「缓冲写满才阻塞」在 OHAudio 回调周期（NORMAL 延迟约 20ms）大于
-    // 帧周期（GB 约 16.7ms）时，每次唤醒只能补进 1 帧，长期产出速率低于
-    // 消费速率，导致周期性音频欠载（爆音）与模拟掉帧（卡顿）。
-    // 水位取容量 1/2（约 40ms）：必须满足「水位 + 单帧音频样本数 ≤ 容量」，
-    // 保证单帧永远能无阻塞入队；稳态下模拟速率精确锁定音频消费速率。
+    uint64_t lastAudioPushed = audioPushed_.load();
+    size_t lastDropped = audio_->Dropped();
+
+    // 水位阈值：高水位表示模拟超前（跳过等待加快消费），
+    // 低水位表示模拟落后（追加等待避免持续欠载爆音）
     const size_t capacityFrames = audio_->CapacityFrames();
-    const size_t highWater = capacityFrames / 2;
+    const size_t highWater = capacityFrames * 3 / 4;
+    const size_t lowWater = capacityFrames / 5;
+
+    auto nextFrame = Clock::now();
     while (running_.load()) {
         if (paused_.load()) {
             // 暂停：不推进模拟，轻量休眠等待恢复
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            nextFrame = Clock::now();
             continue;
         }
-        // 高于高水位：等待 OHAudio 消费（轻量轮询，2ms 粒度足够音频时钟）
-        if (audio_->BufferedFrames() >= highWater) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(2));
-            continue;
+
+        const auto runBegin = Clock::now();
+        {
+            // 与存档/读档互斥：保证序列化核心状态时不会并发执行 retro_run
+            std::lock_guard<std::mutex> runLock(runMutex_);
+            coreRun_(); // 音频回调内缓冲写满会阻塞，作为最后的背压保护
         }
-        const size_t usedBefore = audio_->BufferedFrames();
-        const auto runBegin = std::chrono::steady_clock::now();
-        coreRun_(); // 音频回调内缓冲写满会阻塞，形成音频节流
-        const auto runEnd = std::chrono::steady_clock::now();
+        const auto runEnd = Clock::now();
+
         const size_t usedAfter = audio_->BufferedFrames();
-        if (usedAfter > usedBefore) {
-            framesSinceAudio = 0; // 本帧产生了音频：音频时钟生效
+        // 时间驱动为基准，水位只做半帧级微调：
+        // 水位高 = 音频积压 = 模拟偏快，多等半帧；
+        // 水位低 = 音频不足 = 模拟偏慢，少等半帧。
+        // 注意不能因为水位高就完全不等待 —— 那会让核心全速空转（实测 240fps），
+        // 游戏变成倍速播放。
+        nextFrame += frameStep;
+        if (usedAfter > highWater) {
+            nextFrame += frameStep / 2;
+        } else if (usedAfter < lowWater) {
+            nextFrame -= frameStep / 2;
+        }
+        // 落后超过 200ms 时重置基准，避免追帧雪崩
+        if (Clock::now() - nextFrame > std::chrono::milliseconds(200)) {
+            nextFrame = Clock::now();
+        }
+
+        // 精确等待：剩余时间先粗睡，最后一毫秒自旋补齐，
+        // 避免 sleep 精度损失在 60fps 下逐帧累积
+        const auto remain = nextFrame - Clock::now();
+        if (remain > std::chrono::milliseconds(2)) {
+            std::this_thread::sleep_for(remain - std::chrono::milliseconds(1));
+        }
+        while (Clock::now() < nextFrame && running_.load()) {
+        }
+
+        if (usedAfter > 0) {
+            framesSinceAudio = 0; // 本帧产生了音频
         } else if (++framesSinceAudio > 60) {
             std::this_thread::sleep_for(std::chrono::milliseconds(2));
         }
+
         // 每秒输出一次运行统计：实际模拟帧率、单帧平均耗时、音频欠载增量、当前缓冲水位
         ++statFrames;
         statRunMs += std::chrono::duration<double, std::milli>(runEnd - runBegin).count();
-        const auto statElapsed = std::chrono::steady_clock::now() - statBegin;
+        const auto statElapsed = Clock::now() - statBegin;
         if (statElapsed >= std::chrono::seconds(1)) {
             const double sec = std::chrono::duration<double>(statElapsed).count();
             // 实测帧率：供 ArkTS getFps 轮询显示（暂停/欠载时自然降为低值）
@@ -393,21 +451,33 @@ void EmuHost::RunLoop()
                 ? static_cast<double>(videoNs - lastVideoNs) / 1e6
                     / static_cast<double>(videoFrames - lastVideoFrames)
                 : 0.0;
-            OH_LOG_INFO(LOG_APP,
+            // 每秒一条性能统计：debug 级别即可（需要时临时调回 INFO）
+            OH_LOG_DEBUG(LOG_APP,
                 "perf: %{public}u fps, run %{public}.2f ms/f, video %{public}.2f ms/f, "
-                "cb %{public}zu/s, underrun +%{public}zu, buffered %{public}zu",
+                "cb %{public}zu/s, underrun +%{public}zu, drop +%{public}zu, buffered %{public}zu, "
+                "apush %{public}llu/s (%{public}.0f/frame)",
                 static_cast<unsigned>(statFrames / sec), statRunMs / statFrames,
                 videoMsPerFrame, static_cast<size_t>(
                     (audio_->Callbacks() - lastCallbacks) / sec),
-                underruns - lastUnderruns, usedAfter);
+                underruns - lastUnderruns, audio_->Dropped() - lastDropped, usedAfter,
+                static_cast<unsigned long long>(
+                    static_cast<double>(audioPushed_.load() - lastAudioPushed) / sec),
+                static_cast<double>(audioPushed_.load() - lastAudioPushed)
+                    / static_cast<double>(statFrames > 0 ? statFrames : 1));
+            lastAudioPushed = audioPushed_.load();
+            lastDropped = audio_->Dropped();
             statFrames = 0;
             statRunMs = 0.0;
             lastUnderruns = underruns;
             lastCallbacks = audio_->Callbacks();
             lastVideoFrames = videoFrames;
             lastVideoNs = videoNs;
-            statBegin = std::chrono::steady_clock::now();
+            statBegin = Clock::now();
         }
+    }
+    // 线程退出前释放 EGL 资源：context 绑定在本线程，跨线程释放会失效
+    if (video_ != nullptr) {
+        video_->ReleaseGl();
     }
 }
 
@@ -447,13 +517,17 @@ void EmuHost::EndCoreBorrow()
 
 void EmuHost::FlushSram()
 {
-    // 把核心暴露的 SAVE_RAM 内存整块写盘（stop/存档时调用，防丢档）
-    if (coreLib_ == nullptr || coreGetMemoryData_ == nullptr || coreGetMemorySize_ == nullptr) {
+    // 把核心暴露的 SAVE_RAM 内存整块写盘（stop/存档时调用，防丢档）。
+    // 必须先判断对局是否已卸载：coreUnloadGame_ 之后核心内部的存档指针
+    // 已失效，此时调用 retro_get_memory_size 会 SIGSEGV（页面退出时
+    // exitGame 与 aboutToDisappear 会各调一次 stop）。
+    if (coreLib_ == nullptr || coreGetMemoryData_ == nullptr
+        || coreGetMemorySize_ == nullptr || romPath_.empty()) {
         return;
     }
     void* sram = coreGetMemoryData_(RETRO_MEMORY_SAVE_RAM);
     const size_t size = coreGetMemorySize_(RETRO_MEMORY_SAVE_RAM);
-    if (sram == nullptr || size == 0 || romPath_.empty()) {
+    if (sram == nullptr || size == 0) {
         return;
     }
     std::ofstream file(SramPath(), std::ios::binary | std::ios::trunc);
@@ -474,15 +548,13 @@ std::string EmuHost::StatePath(int slot) const
 
 bool EmuHost::SaveState(int slot, std::string& err)
 {
-    // 序列化必须在核心静止时进行：暂停运行线程并等待当帧 retro_run 跑完，
-    // 之后再操作核心内存（50ms 足够单帧完成）。
+    // 序列化必须在核心静止时进行：暂停运行线程，并与 runMutex_ 互斥，
+    // 确保当前 retro_run 已经退出后再操作核心内存。
     const bool wasPaused = paused_.load();
     paused_.store(true);
-    if (running_.load()) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(50));
-    }
     bool ok = false;
     {
+        std::lock_guard<std::mutex> runLock(runMutex_);
         std::lock_guard<std::mutex> lock(coreMutex_);
         err.clear();
         if (coreLib_ == nullptr || coreSerializeSize_ == nullptr || coreSerialize_ == nullptr
@@ -517,14 +589,12 @@ bool EmuHost::SaveState(int slot, std::string& err)
 
 bool EmuHost::LoadState(int slot, std::string& err)
 {
-    // 读档同样要求核心静止，处理方式与 SaveState 一致
+    // 读档同样要求核心静止：与 runMutex_ 互斥，等当前帧跑完再反序列化
     const bool wasPaused = paused_.load();
     paused_.store(true);
-    if (running_.load()) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(50));
-    }
     bool ok = false;
     {
+        std::lock_guard<std::mutex> runLock(runMutex_);
         std::lock_guard<std::mutex> lock(coreMutex_);
         err.clear();
         if (coreLib_ == nullptr || coreUnserialize_ == nullptr || romPath_.empty()) {
@@ -619,7 +689,10 @@ void EmuHost::LogPrintfCallback(enum retro_log_level level, const char* fmt, ...
             OH_LOG_DEBUG(LOG_APP, "core: %{public}s", buf);
             break;
         default:
-            OH_LOG_INFO(LOG_APP, "core: %{public}s", buf);
+            // 核心 INFO 级别（如 mGBA 的逐帧 DMA 打印）量极大，降为 DEBUG
+            // 避免刷屏：它既会挤掉 hilog 缓冲区里的性能日志，也带来每帧三次
+            // 同步写日志的开销。需要排查核心行为时再临时调回 INFO。
+            OH_LOG_DEBUG(LOG_APP, "core: %{public}s", buf);
             break;
     }
     if (level != RETRO_LOG_ERROR) {
@@ -751,6 +824,29 @@ size_t EmuHost::AudioBatchCallback(const int16_t* data, size_t frames)
 {
     EmuHost& host = GetInstance();
     if (host.audio_ != nullptr && data != nullptr) {
+        // 音频源速率探测：核心前若干帧的输出量会从标称值爬升到实际值
+        //（mGBA 的 GBA 路径最终稳定在约 2 倍），窗口太短会锁错速率。
+        // 这里取 20 帧内的峰值判断，结论一次性锁定；探测期不推入音频，
+        // 避免用错误速率重采样后大量丢弃。
+        if (!host.audioRateLocked_) {
+            host.audioRateProbeMax_ = std::max(host.audioRateProbeMax_, frames);
+            ++host.audioRateProbeCount_;
+            if (host.audioRateProbeCount_ < 20 || host.coreFps_ <= 1.0
+                || host.audioRate_ <= 1.0) {
+                host.audioPushed_.fetch_add(frames, std::memory_order_relaxed);
+                return frames;
+            }
+            const double expected = host.audioRate_ / host.coreFps_;
+            // 明显超过理论值时按 2 倍校正（mGBA 的 GBA 路径实测 1097 vs 548.5）
+            const double rate = static_cast<double>(host.audioRateProbeMax_) > expected * 1.5
+                ? host.audioRate_ * 2.0
+                : host.audioRate_;
+            host.audio_->SetSourceRate(rate);
+            // 清掉启动阶段残留的静音垫与旧速率数据
+            host.audio_->Reset();
+            host.audioRateLocked_ = true;
+        }
+        host.audioPushed_.fetch_add(frames, std::memory_order_relaxed);
         host.audio_->PushBatch(data, frames);
     }
     return frames;

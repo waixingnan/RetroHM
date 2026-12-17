@@ -94,6 +94,7 @@ bool AudioRenderer::Start(int32_t sampleRate, int32_t channels, int32_t capacity
     resamplePos_ = 1.0;
     prevL_ = 0;
     prevR_ = 0;
+    UpdateLowpass();
     if (sampleRate != actualRate) {
         OH_LOG_WARN(LOG_APP,
             "audio rate %{public}d unsupported, stream runs at %{public}d, linear resample enabled",
@@ -117,7 +118,14 @@ bool AudioRenderer::Start(int32_t sampleRate, int32_t channels, int32_t capacity
         return false;
     }
     ring_.assign(capacity, SILENCE);
-    head_ = tail_ = used_ = 0;
+    // 预填 40ms 静音垫底：音频流启动后 OHAudio 会立即拉取，而核心还没产出
+    // 音频，缓冲为空时前几次回调只能补静音（underrun 爆音）。
+    const size_t prefill = std::min(
+        static_cast<size_t>(actualRate) * 40 / 1000 * static_cast<size_t>(channels),
+        capacity);
+    used_ = prefill;
+    head_ = prefill % ring_.size();
+    tail_ = 0;
     discard_.store(false);
     underruns_.store(0);
     cbCount_.store(0);
@@ -130,13 +138,6 @@ void AudioRenderer::Stop()
         OH_AudioRenderer_Stop(renderer_);
         OH_AudioRenderer_Release(renderer_);
         renderer_ = nullptr;
-    }
-    // 唤醒可能阻塞在生产者，避免 Stop 时死锁
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (!ring_.empty()) {
-            spaceCond_.notify_all();
-        }
     }
 }
 
@@ -168,10 +169,21 @@ void AudioRenderer::PushBatch(const int16_t* data, size_t frames)
         const int16_t curR = data[i * 2 + 1];
         while (resamplePos_ <= 1.0) {
             const double t = resamplePos_;
+            // 对称舍入：正负样本都必须四舍五入到最近整数，
+            // 旧写法对负数也 +0.5，会向零截断，产生不对称量化失真（听感毛刺）
+            double l = prevL_ + (curL - prevL_) * t;
+            double r = prevR_ + (curR - prevR_) * t;
+            if (lpfAlpha_ > 0.0) {
+                // 抗镜像低通：抑制线性插值在源 Nyquist 之上的镜像分量
+                lpfL_ += lpfAlpha_ * (l - lpfL_);
+                lpfR_ += lpfAlpha_ * (r - lpfR_);
+                l = lpfL_;
+                r = lpfR_;
+            }
             resampleBuf_[outSamples++] = static_cast<int16_t>(
-                static_cast<int32_t>(prevL_ + (curL - prevL_) * t + 0.5 * (t >= 0 ? 1 : -1)));
+                static_cast<int32_t>(l < 0 ? l - 0.5 : l + 0.5));
             resampleBuf_[outSamples++] = static_cast<int16_t>(
-                static_cast<int32_t>(prevR_ + (curR - prevR_) * t + 0.5 * (t >= 0 ? 1 : -1)));
+                static_cast<int32_t>(r < 0 ? r - 0.5 : r + 0.5));
             resamplePos_ += step;
         }
         resamplePos_ -= 1.0;
@@ -183,19 +195,21 @@ void AudioRenderer::PushBatch(const int16_t* data, size_t frames)
 
 void AudioRenderer::PushRing(const int16_t* data, size_t samples)
 {
+    std::lock_guard<std::mutex> lock(mutex_);
+    // 暂停丢弃模式：直接扔掉新样本，维持缓冲内容不变
+    if (discard_.load()) {
+        return;
+    }
     size_t done = 0;
-
-    std::unique_lock<std::mutex> lock(mutex_);
     while (done < samples) {
-        // 暂停丢弃模式：直接扔掉新样本，维持缓冲内容不变
-        if (discard_.load()) {
-            return;
-        }
         const size_t freeSpace = ring_.size() - used_;
         if (freeSpace == 0) {
-            // 缓冲满：阻塞等待 OHAudio 消费 —— 音频节流的关键路径
-            spaceCond_.wait(lock);
-            continue;
+            // 缓冲已满：不再阻塞模拟线程。旧实现用条件变量等待 OHAudio 消费，
+            // 会把 retro_run 的耗时抬到数十毫秒，从而把模拟帧率锁死在 30fps
+            //（核心会持续追帧，越追越慢）。这里直接丢弃本次剩余样本，
+            // 由 RunLoop 的水位校正把节奏拉回目标帧率。
+            dropped_.fetch_add(samples - done, std::memory_order_relaxed);
+            break;
         }
         // 本轮最多拷入 min(剩余待写, 空闲, 尾部连续段)
         const size_t chunk = std::min(std::min(samples - done, freeSpace), ring_.size() - head_);
@@ -213,15 +227,49 @@ void AudioRenderer::PushSample(int16_t left, int16_t right)
     PushBatch(pair, 1);
 }
 
-void AudioRenderer::Reset()
+void AudioRenderer::SetSourceRate(double rate)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    if (rate <= 0.0 || dstRate_ <= 0) {
+        return;
+    }
+    const int32_t newRate = static_cast<int32_t>(rate + 0.5);
+    if (newRate == srcRate_) {
+        return;
+    }
+    // 只重算步长，保留插值相位与上一对样本，避免切换瞬间产生跳变
+    srcRate_ = newRate;
+    resampleStep_ = static_cast<double>(srcRate_) / static_cast<double>(dstRate_);
+    UpdateLowpass();
+    OH_LOG_INFO(LOG_APP, "audio source rate corrected to %{public}d (stream %{public}d)",
+        srcRate_, dstRate_);
+}
+
+void AudioRenderer::UpdateLowpass()
+{
+    if (srcRate_ <= 0 || dstRate_ <= 0 || srcRate_ == dstRate_) {
+        // 采样率一致时无需重采样，低通旁路
+        lpfAlpha_ = 0.0;
+        lpfL_ = 0.0;
+        lpfR_ = 0.0;
+        return;
+    }
+    // 一阶 RC 低通：截止取两者较小采样率的 45%，压低线性插值留下的高频镜像
+    const double fc = 0.45 * static_cast<double>(std::min(srcRate_, dstRate_));
+    const double rc = 1.0 / (2.0 * 3.141592653589793 * fc);
+    const double dt = 1.0 / static_cast<double>(dstRate_);
+    lpfAlpha_ = dt / (rc + dt);
+}
+
+void AudioRenderer::Reset()
+{    std::lock_guard<std::mutex> lock(mutex_);
     // 丢弃缓冲内全部样本（读档/恢复后旧音频已过期）
     head_ = tail_ = used_ = 0;
     // 重采样插值状态同步复位：从下一输入对重新起算，避免旧插值基准串音
     resamplePos_ = 1.0;
     prevL_ = 0;
     prevR_ = 0;
+    lpfL_ = 0.0;
+    lpfR_ = 0.0;
 }
 
 size_t AudioRenderer::BufferedFrames()
@@ -264,7 +312,5 @@ OH_AudioData_Callback_Result AudioRenderer::OnWriteData(OH_AudioRenderer* render
         std::memset(out + copied, 0, (wanted - copied) * sizeof(int16_t));
         self->underruns_.fetch_add(1, std::memory_order_relaxed);
     }
-    // 释放了空间，唤醒可能阻塞的生产者（模拟线程）
-    self->spaceCond_.notify_all();
     return AUDIO_DATA_CALLBACK_RESULT_VALID;
 }

@@ -160,6 +160,11 @@ private:
     std::atomic<uint16_t> inputMask_{ 0 }; // 手柄按键位掩码
     std::mutex coreMutex_; // 保护 loadCore/loadRom/stop 与 run 线程的互斥
 
+    // 保护「retro_run 执行」与「存档/读档」：旧实现用固定 50ms 睡眠等待
+    // 运行线程静止，遇到卡顿帧会与核心并发访问而崩溃；改用真互斥后，
+    // 存档最多等当前一帧跑完。
+    std::mutex runMutex_;
+
     enum retro_pixel_format pixelFormat_ = RETRO_PIXEL_FORMAT_0RGB1555; // 核心协商的像素格式
     std::string systemDir_; // environment GET_SYSTEM_DIRECTORY 返回值（filesDir）
     std::string saveDir_;   // environment GET_SAVE_DIRECTORY 返回值（filesDir）
@@ -174,6 +179,24 @@ private:
 
     // 实测模拟帧率（RunLoop 每秒统计窗口更新；GetFps 供 ArkTS 轮询显示）
     std::atomic<double> fps_{ 0.0 };
+
+    // 核心声明的目标帧率（LoadRom 时从 av_info 读取，600 缺省），
+    // RunLoop 用它做时间驱动节流
+    double coreFps_ = 60.0;
+
+    // 核心声明的音频采样率（LoadRom 时从 av_info 读取），
+    // 用于识别核心回调的 frames 单位（样本数 vs 采样帧数）
+    double audioRate_ = 48000.0;
+
+    // 核心累计推入的音频帧数（诊断：用于计算每视频帧的音频产出量）
+    std::atomic<uint64_t> audioPushed_{ 0 };
+
+    // 音频源速率探测：核心实际输出率可能与 av_info 声明不符（mGBA 的 GBA
+    // 路径实测为 2 倍）。取探测窗口内的峰值判断（启动初期个别帧样本偏少，
+    // 用平均值会被拉偏），锁定后不再改变，避免音调跳变。
+    bool audioRateLocked_ = false;
+    size_t audioRateProbeMax_ = 0;
+    uint32_t audioRateProbeCount_ = 0;
 
     // 核心库借用标志（帧提取器独占核心库期间为 true，阻止 LoadCore）
     static std::atomic<bool> coreBorrowed_;

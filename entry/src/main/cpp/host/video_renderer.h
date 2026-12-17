@@ -14,6 +14,7 @@
 #include <vector>
 
 #include <native_window/external_window.h>
+#include "gl_video_renderer.h"
 #include "libretro.h"
 
 /**
@@ -25,7 +26,8 @@
 class VideoRenderer {
 public:
     VideoRenderer() = default;
-    ~VideoRenderer() = default;
+    // 析构时释放 EGL/GL 资源（模块卸载路径；正常运行由 DestroyWindow 触发）
+    ~VideoRenderer();
 
     // 绑定 XComponent 窗口（OnSurfaceCreated 时调用，window 即 OHNativeWindow*）；
     // surfaceWidth/Height 为 XComponent 像素尺寸（0 表示未知）
@@ -46,6 +48,9 @@ public:
 
     // 解除窗口引用（OnSurfaceDestroyed 时调用；窗口归 XComponent 所有，不销毁）
     void DestroyWindow();
+
+    // 释放 GPU 渲染资源（必须在模拟运行线程内调用，EGL context 与线程绑定）
+    void ReleaseGl();
 
     // 渲染一帧：data 可能为 null（重复帧，跳过）；pitch 为行字节数
     void RenderFrame(const void* data, unsigned width, unsigned height,
@@ -93,6 +98,9 @@ private:
     std::vector<uint8_t> rowLut_;       // 行因子字节查找表：lut[c] = c*rowF>>8
     std::vector<uint8_t> gridLut_;      // 点阵竖线暗度字节查找表
     uint32_t rowLutFactor_ = 0xFFFFFFFFu; // rowLut_ 已构建的行因子（哨兵表示未构建）
+
+    // GPU 渲染路径：优先接管缩放与滤镜；EGL 不可用时自动回退到本类的 CPU 路径
+    GlVideoRenderer gl_;
 };
 
 #endif // VIDEO_RENDERER_H

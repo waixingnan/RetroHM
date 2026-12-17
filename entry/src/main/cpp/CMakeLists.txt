@@ -25,6 +25,7 @@ add_library(retrohost SHARED
     host/libretro_host.cpp
     host/audio_renderer.cpp
     host/video_renderer.cpp
+    host/gl_video_renderer.cpp
     host/frame_extractor.cpp
     host/napi_bridge.cpp)
 
@@ -37,7 +38,9 @@ target_link_libraries(retrohost PUBLIC
     libace_ndk.z.so
     libnative_window.so
     libohaudio.so
-    libhilog_ndk.z.so)
+    libhilog_ndk.z.so
+    libEGL.so
+    libGLESv3.so)
 
 # hvigor Debug 构建默认给宿主 -O0，逐像素渲染/重采样循环慢约一个数量级
 #（实测全屏填充 26ms/帧 → 掉帧）；此处显式覆盖为 -O2（调试信息保留）
