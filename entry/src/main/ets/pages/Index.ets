@@ -17,7 +17,7 @@
 import retrohost from 'libretrohost.so';
 // 文档选择器与文件 IO（免权限访问用户选择的文件）
 import { fileIo as fs, picker } from '@kit.CoreFileKit';
-import { commonEventManager, BusinessError } from '@kit.BasicServicesKit';
+import { commonEventManager, BusinessError, zlib } from '@kit.BasicServicesKit';
 import { common } from '@kit.AbilityKit';
 import { privacyManager } from '@kit.AppGalleryKit';
 import { promptAction, SymbolGlyphModifier } from '@kit.ArkUI';
@@ -61,6 +61,14 @@ interface PrivacyEventRaw {
   appIndex?: number; // 分身索引
 }
 
+/** ZipImportOutcome —— zip 导入结果（配额与失败统计） */
+interface ZipImportOutcome {
+  imported: number;   // 成功写入沙箱的 ROM 数量（含同名覆盖）
+  newImports: number; // 其中新增（非覆盖）的数量，用于扣减免费名额
+  skipped: number;    // 因名额不足未导入的数量
+  failed: boolean;    // 压缩包无法解压，或包内没有受支持的 ROM
+}
+
 @Entry
 @ComponentV2
 struct Index {
@@ -70,6 +78,10 @@ struct Index {
   @Local importing: boolean = false;
   // 导入进度弹窗 ID（openCustomDialog 打开；<0 表示未打开，仅「取消」可使其关闭）
   private importDialogId: number = -1;
+  // 弹窗打开中的 Promise：openCustomDialog 是异步的，close 前必须等它完成。
+  // 否则打开尚未 resolve 时 close 会因 dialogId 仍为 -1 被跳过，
+  // 之后弹窗才真正弹出且再无人关闭（导入 zip 这类瞬时完成的操作必现）。
+  private importDialogOpening: Promise<void> | null = null;
   // 导入进度百分比（0-100，按本次所选文件数计）
   @Local importProgress: number = 0;
   // 正在导入的文件名（弹窗内提示当前处理到哪个文件）
@@ -258,6 +270,178 @@ struct Index {
     return this.copyUriToPath(uri, `${this.romsDir()}/${fileName}`);
   }
 
+  /**
+   * 带进度的分块拷贝（1MB/块）：大 ROM 或 zip 单个文件也能看到真实推进。
+   * onBytes 按已拷贝字节回调，调用方自行映射到百分比。
+   */
+  private async copyUriToPathWithProgress(uri: string, destPath: string,
+    onBytes: (copied: number, total: number) => void): Promise<boolean> {
+    const src = await fs.open(uri, fs.OpenMode.READ_ONLY);
+    try {
+      const total = fs.statSync(src.fd).size;
+      const dest = await fs.open(destPath,
+        fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE | fs.OpenMode.TRUNC);
+      try {
+        const chunkSize = 1024 * 1024;
+        const buf = new ArrayBuffer(chunkSize);
+        let copied = 0;
+        while (copied < total) {
+          const want = Math.min(chunkSize, total - copied);
+          const got = await fs.read(src.fd, buf, { offset: copied, length: want });
+          if (got <= 0) {
+            break;
+          }
+          await fs.write(dest.fd, buf, { offset: copied, length: got });
+          copied += got;
+          onBytes(copied, total);
+        }
+        return copied === total;
+      } finally {
+        fs.closeSync(dest);
+      }
+    } finally {
+      fs.closeSync(src);
+    }
+  }
+
+  /** 递归收集目录下所有受支持的 ROM 文件（压缩包可能多层目录嵌套） */
+  private collectRomPaths(dir: string, out: string[]): void {
+    let names: string[] = [];
+    try {
+      names = fs.listFileSync(dir);
+    } catch {
+      return; // 目录不可读：跳过，不影响其余文件
+    }
+    for (const name of names) {
+      const path = `${dir}/${name}`;
+      try {
+        const stat = fs.statSync(path);
+        if (stat.isDirectory()) {
+          this.collectRomPaths(path, out);
+        } else if (isSupportedRom(name)) {
+          out.push(path);
+        }
+      } catch {
+        // 单个条目读取失败不影响整体
+      }
+    }
+  }
+
+  /** 递归删除目录（清理解压临时文件；任何失败都忽略） */
+  private removeDirRecursive(dir: string): void {
+    try {
+      const names = fs.listFileSync(dir);
+      for (const name of names) {
+        const path = `${dir}/${name}`;
+        try {
+          const stat = fs.statSync(path);
+          if (stat.isDirectory()) {
+            this.removeDirRecursive(path);
+          } else {
+            fs.unlinkSync(path);
+          }
+        } catch {
+          // 单条失败忽略
+        }
+      }
+      fs.rmdirSync(dir);
+    } catch {
+      // 目录不存在或不可删：忽略
+    }
+  }
+
+  /**
+   * 解压 zip 并导入其中的 ROM。
+   * 流程：选中文件 → 拷贝到沙箱临时目录 → zlib 解压 → 递归扫描 ROM →
+   * 逐个拷入 roms 目录（同名覆盖）→ 清理临时目录。
+   * quota 为本次剩余可导入名额；zip 内文件超出时计入 skipped。
+   */
+  private async importZipIntoLibrary(uri: string, quota: number,
+    onProgress: (innerPercent: number, label: string) => void): Promise<ZipImportOutcome> {
+    const outcome: ZipImportOutcome = { imported: 0, newImports: 0, skipped: 0, failed: false };
+    const tmpRoot = `${getContext(this).filesDir}/import_tmp`;
+    const workDir = `${tmpRoot}/${Date.now()}`;
+    try {
+      fs.mkdirSync(workDir, true);
+      const zipPath = `${workDir}/archive.zip`;
+      // 拷贝压缩包本身：按字节推进 2% - 20%
+      onProgress(2, '');
+      if (!(await this.copyUriToPathWithProgress(uri, zipPath,
+        (copied: number, total: number): void => {
+          const ratio = total > 0 ? copied / total : 1;
+          onProgress(2 + Math.floor(18 * ratio), '');
+        }))) {
+        outcome.failed = true;
+        return outcome;
+      }
+      const outDir = `${workDir}/extracted`;
+      fs.mkdirSync(outDir, true);
+      // 解压阶段：zlib 不提供进度回调，用缓慢推进的保底进度避免界面看起来卡死，
+      // 最高推进到 40%，真正的完成点由解压返回决定
+      let fakePercent = 22;
+      onProgress(fakePercent, '正在解压…');
+      const ticker = setInterval((): void => {
+        if (fakePercent < 40) {
+          fakePercent += 1;
+          onProgress(fakePercent, '正在解压…');
+        }
+      }, 200);
+      try {
+        await zlib.decompressFile(zipPath, outDir);
+      } finally {
+        clearInterval(ticker);
+      }
+      onProgress(44, '正在扫描 ROM…');
+      const romPaths: string[] = [];
+      this.collectRomPaths(outDir, romPaths);
+      if (romPaths.length === 0) {
+        outcome.failed = true; // 压缩包内没有受支持的 ROM
+        return outcome;
+      }
+      // 逐个导入阶段：46% - 99%，按包内 ROM 数量推进
+      const total = romPaths.length;
+      let remaining = quota;
+      for (let i = 0; i < total; i++) {
+        if (this.importCancelled) {
+          break;
+        }
+        const romPath = romPaths[i];
+        const romName = romPath.split('/').pop() ?? '';
+        if (romName === '') {
+          continue;
+        }
+        onProgress(46 + Math.floor(53 * i / total), romName);
+        if (remaining <= 0) {
+          outcome.skipped++;
+          continue;
+        }
+        // 同名 ROM 覆盖已有文件时不占用新名额
+        const overwrite = fs.accessSync(`${this.romsDir()}/${romName}`);
+        if (await this.copyUriToPath(romPath, `${this.romsDir()}/${romName}`)) {
+          outcome.imported++;
+          if (!overwrite) {
+            outcome.newImports++;
+            remaining--;
+          }
+        }
+      }
+      onProgress(100, '');
+      return outcome;
+    } catch (error) {
+      const err = error as BusinessError;
+      console.error(`[RetroHM] unzip failed: ${err.code} ${err.message}`);
+      outcome.failed = true;
+      return outcome;
+    } finally {
+      this.removeDirRecursive(workDir);
+      try {
+        fs.rmdirSync(tmpRoot); // 仅当临时根目录已空时成功
+      } catch {
+        // 仍有其它任务占用：忽略
+      }
+    }
+  }
+
   /** 弹窗提示不支持的文件（含支持格式说明） */
   private showUnsupportedDialog(unsupported: string[], zipFailed: string[]): void {
     const rm = getContext(this).resourceManager;
@@ -297,7 +481,7 @@ struct Index {
 
   /** 打开导入进度弹窗（模态；禁止点击遮罩与返回键关闭，仅「取消」按钮可退出） */
   private openImportProgressDialog(): void {
-    this.getUIContext().getPromptAction().openCustomDialog({
+    this.importDialogOpening = this.getUIContext().getPromptAction().openCustomDialog({
       builder: (): void => {
         this.importProgressBuilder();
       },
@@ -311,15 +495,24 @@ struct Index {
       onWillDismiss: (dismissDialogAction: DismissDialogAction) => {
         // 拦截遮罩/返回键等关闭请求：导入进行中弹窗不允许被外部关闭
       },
-    }).then((dialogId: number) => {
+    }).then((dialogId: number): void => {
       this.importDialogId = dialogId;
-    }).catch((error: BusinessError) => {
+    }).catch((error: BusinessError): void => {
       console.error(`[RetroHM] open import dialog failed: ${error.code} ${error.message}`);
     });
   }
 
-  /** 关闭导入进度弹窗（未打开时静默跳过） */
-  private closeImportProgressDialog(): void {
+  /** 关闭导入进度弹窗（未打开时静默跳过；会等待打开操作完成，避免竞态漏关） */
+  private async closeImportProgressDialog(): Promise<void> {
+    const opening = this.importDialogOpening;
+    if (opening !== null) {
+      this.importDialogOpening = null;
+      try {
+        await opening;
+      } catch (error) {
+        // 打开失败时 dialogId 保持 -1，下面直接返回
+      }
+    }
     if (this.importDialogId < 0) {
       return;
     }
@@ -378,15 +571,42 @@ struct Index {
           // 文件名含非标准转义（如单独的 %）时保留原串，不中断整批导入
         }
         this.importProgressName = fileName;
+        // 本次文件在总进度中的区间：单文件时即 0-100%
+        const fileStart = processed * 100 / uris.length;
+        const fileSpan = 100 / uris.length;
         const ext = extensionOf(fileName);
-        if (!isSupportedRom(fileName)) {
+        if (ext === 'zip') {
+          // 压缩包：解压后逐个导入其中的 ROM，失败记入 zipFailed。
+          // 内部进度（0-100）映射到本文件在总进度中的区间。
+          const zipResult = await this.importZipIntoLibrary(uri, quota,
+            (innerPercent: number, label: string): void => {
+              this.importProgress = Math.min(100, Math.ceil(fileStart + fileSpan * innerPercent / 100));
+              if (label !== '') {
+                this.importProgressName = label;
+              }
+            });
+          imported += zipResult.imported;
+          quota -= zipResult.newImports;
+          if (zipResult.failed) {
+            zipFailed.push(fileName);
+          }
+          if (zipResult.skipped > 0) {
+            limitReached.push(fileName); // 包内 ROM 超出剩余名额
+          }
+        } else if (!isSupportedRom(fileName)) {
           unsupported.push(fileName);
         } else if (quota <= 0) {
           limitReached.push(fileName); // 免费名额已用完
         } else {
-          // 同名覆盖已有 ROM 时不占用新名额
+          // 同名覆盖已有 ROM 时不占用新名额；大文件按字节推进进度
           const overwrite = fs.accessSync(`${this.romsDir()}/${fileName}`);
-          if (await this.copyRomIntoSandbox(uri, fileName)) {
+          const copiedOk = await this.copyUriToPathWithProgress(uri,
+            `${this.romsDir()}/${fileName}`,
+            (copied: number, total: number): void => {
+              const ratio = total > 0 ? copied / total : 1;
+              this.importProgress = Math.min(100, Math.ceil(fileStart + fileSpan * ratio));
+            });
+          if (copiedOk) {
             imported++;
             if (!overwrite) {
               quota--;
@@ -396,7 +616,7 @@ struct Index {
         processed++;
         this.importProgress = Math.min(100, Math.ceil(processed * 100 / uris.length));
       }
-      this.closeImportProgressDialog(); // 关闭进度弹窗后再展示导入结果
+      await this.closeImportProgressDialog(); // 关闭进度弹窗后再展示导入结果
       if (imported > 0) {
         this.getUIContext().getPromptAction().showToast({ message: $r('app.string.index_imported_count', imported) });
       }
@@ -421,7 +641,7 @@ struct Index {
       this.getUIContext().getPromptAction().showToast({ message: $r('app.string.index_import_failed', err.message) });
     } finally {
       this.importing = false;
-      this.closeImportProgressDialog(); // 异常路径兜底关闭进度弹窗
+      await this.closeImportProgressDialog(); // 异常路径兜底关闭进度弹窗
       this.refreshRomList();
     }
   }
