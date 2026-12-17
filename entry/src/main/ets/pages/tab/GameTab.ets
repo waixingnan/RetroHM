@@ -11,6 +11,7 @@
  */
 
 import { RomEntry, RomCategory, ROM_CATEGORIES } from '../../common/RomLibraryUtil';
+import { extensionOf } from '../../common/GameUtil';
 import { RomRow } from '../component/RomRow';
 import { RomCard } from '../component/RomCard';
 import { window } from '@kit.ArkUI';
@@ -114,9 +115,14 @@ export struct GameTab {
     return parts.join(' ');
   }
 
-  /** 取某一分类（核心）下的 ROM 列表 */
-  private romsOfCore(coreId: string): RomEntry[] {
-    return this.romList.filter((rom: RomEntry): boolean => rom.coreId === coreId);
+  /** 取某一分类页签下的 ROM 列表：按扩展名匹配（GB 与 GBC 共用 gambatte 核心但分属不同页签） */
+  private romsOfCategory(index: number): RomEntry[] {
+    const cat = ROM_CATEGORIES[index];
+    if (cat === undefined) {
+      return [];
+    }
+    return this.romList.filter((rom: RomEntry): boolean =>
+      cat.extensions.indexOf(extensionOf(rom.name)) >= 0);
   }
 
   /** 长按菜单「多选删除」：进入多选模式并选中当前项 */
@@ -151,8 +157,7 @@ export struct GameTab {
 
   /** 当前分类页签是否已全部选中 */
   private currentTabAllSelected(): boolean {
-    const coreId = ROM_CATEGORIES[this.currentCategoryIndex]?.coreId ?? '';
-    const roms = this.romsOfCore(coreId);
+    const roms = this.romsOfCategory(this.currentCategoryIndex);
     if (roms.length === 0) {
       return false;
     }
@@ -166,8 +171,7 @@ export struct GameTab {
 
   /** 全选/取消全选当前分类页签的 ROM */
   private toggleSelectAll(): void {
-    const coreId = ROM_CATEGORIES[this.currentCategoryIndex]?.coreId ?? '';
-    const roms = this.romsOfCore(coreId);
+    const roms = this.romsOfCategory(this.currentCategoryIndex);
     const currentNames: Set<string> = new Set<string>();
     for (const rom of roms) {
       currentNames.add(rom.name);
@@ -216,8 +220,8 @@ export struct GameTab {
 
   /** 分类页内容：某一游戏格式分类下的 ROM 列表（或空态引导） */
   @Builder
-  private romListPage(coreId: string, index: number) {
-    if (this.romsOfCore(coreId).length === 0) {
+  private romListPage(index: number) {
+    if (this.romsOfCategory(index).length === 0) {
       // 空列表引导：提示导入
       Column({ space: 12 }) {
         Text('🎮')
@@ -237,7 +241,7 @@ export struct GameTab {
     } else if (this.displayMode === 'grid') {
       // 网格模式：卡片式大海报（列数随窗口宽度自适应，设备越大列越多），点击进详情，星标收藏
       Grid(this.scrollers[index] ?? new Scroller()) {
-        ForEach(this.romsOfCore(coreId), (rom: RomEntry) => {
+        ForEach(this.romsOfCategory(index), (rom: RomEntry) => {
           GridItem() {
             RomCard({
               rom: rom,
@@ -269,7 +273,7 @@ export struct GameTab {
       .padding({ left: 16, right: 16, top: 4, bottom: this.bottomInset + 4 })
     } else {
       List({ space: 8, scroller: this.scrollers[index] ?? new Scroller() }) {
-        ForEach(this.romsOfCore(coreId), (rom: RomEntry) => {
+        ForEach(this.romsOfCategory(index), (rom: RomEntry) => {
           ListItem() {
             RomRow({
               rom: rom,
@@ -359,10 +363,10 @@ export struct GameTab {
       Tabs({ barPosition: BarPosition.Start }) {
         ForEach(ROM_CATEGORIES, (cat: RomCategory, index: number) => {
           TabContent() {
-            this.romListPage(cat.coreId, index)
+            this.romListPage(index)
           }
           .tabBar(SubTabBarStyle.of(cat.label))
-        }, (cat: RomCategory) => cat.coreId)
+        }, (cat: RomCategory) => cat.label)
       }
       .layoutWeight(1)
       .width('100%')

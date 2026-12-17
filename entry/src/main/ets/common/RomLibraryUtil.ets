@@ -63,8 +63,10 @@ export function coreForExtension(ext: string): string {
  * label 为页签名，coreId 为对应模拟核心，导入的 ROM 按核心归入对应页签。
  */
 export interface RomCategory {
-  label: string;  // 页签名称，如 "GB/GBC"
+  label: string;  // 页签名称，如 "GB"
   coreId: string; // 对应核心标识
+  /** 该页签包含的 ROM 扩展名（GB 与 GBC 共用 gambatte 核心，但按扩展名分页） */
+  extensions: string[];
 }
 
 /** 主机 ROM 扩展名（压缩包内是否含主机 ROM 的判定用） */
@@ -87,9 +89,10 @@ export function containsConsoleRom(entryNames: string[]): boolean {
 
 /** 首页分类页签（与原生侧核心清单一致，顺序即页签顺序） */
 export const ROM_CATEGORIES: RomCategory[] = [
-  { label: 'GB/GBC', coreId: 'gambatte' },
-  { label: 'FC/NES', coreId: 'fceumm' },
-  { label: 'GBA', coreId: 'mgba' },
+  { label: 'GB', coreId: 'gambatte', extensions: ['gb', 'dmg', 'sgb'] },
+  { label: 'GBC', coreId: 'gambatte', extensions: ['gbc'] },
+  { label: 'NES', coreId: 'fceumm', extensions: ['nes', 'fds', 'unf', 'unif', 'qd'] },
+  { label: 'GBA', coreId: 'mgba', extensions: ['gba'] },
 ];
 
 /** GB 系列内部标题偏移（0x134，16 字节区域） */
