@@ -42,8 +42,11 @@ uniform int uFilter;
 uniform float uIntensity;
 uniform vec2 uSrcSize;
 uniform vec4 uTexRect;
+uniform int uSwapRB;
 void main() {
-    vec3 rgb = texture2D(uTex, vTex).rgb;
+    // XRGB8888 直传时纹理内存序为 B,G,R,X，采样得到 BGR，此处交换回 RGB（省去每帧逐像素转换）
+    vec3 sampled = texture2D(uTex, vTex).rgb;
+    vec3 rgb = (uSwapRB == 1) ? sampled.bgr : sampled;
     if (uFilter == 0) {
         gl_FragColor = vec4(rgb, 1.0);
         return;
@@ -372,6 +375,7 @@ bool GlVideoRenderer::EnsureProgram()
     uniFilter_ = glGetUniformLocation(program_, "uFilter");
     uniIntensity_ = glGetUniformLocation(program_, "uIntensity");
     uniTexRect_ = glGetUniformLocation(program_, "uTexRect");
+    uniSwapRB_ = glGetUniformLocation(program_, "uSwapRB");
 
     glGenTextures(1, &texture_);
     glBindTexture(GL_TEXTURE_2D, texture_);
@@ -391,20 +395,28 @@ void GlVideoRenderer::UploadAndDraw(const void* data, unsigned width, unsigned h
     size_t pitch, enum retro_pixel_format fmt)
 {
     // ---- 上传纹理：核心帧第 0 行即图像顶部，与 GL 的 v=0 一致，无需翻转 ----
-    upload_.resize(static_cast<size_t>(width) * height);
-    for (unsigned y = 0; y < height; ++y) {
-        ConvertLine(data, pitch, y, width, fmt,
-            &upload_[static_cast<size_t>(y) * width]);
+    // XRGB8888 且行跨度紧凑（pitch == width*4，PPSSPP/多数核心如此）时零拷贝直传：
+    // 像素内存序即 B,G,R,X，按 GL_RGBA 上传后由着色器 uSwapRB 交换，省去每帧 O(宽×高) 的逐像素转换。
+    const bool directXrgb = fmt == RETRO_PIXEL_FORMAT_XRGB8888
+        && pitch == static_cast<size_t>(width) * 4u;
+    const void* pixels = data;
+    if (!directXrgb) {
+        upload_.resize(static_cast<size_t>(width) * height);
+        for (unsigned y = 0; y < height; ++y) {
+            ConvertLine(data, pitch, y, width, fmt,
+                &upload_[static_cast<size_t>(y) * width]);
+        }
+        pixels = upload_.data();
     }
     glBindTexture(GL_TEXTURE_2D, texture_);
     if (width != texW_ || height != texH_) {
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, static_cast<GLsizei>(width),
-            static_cast<GLsizei>(height), 0, GL_RGBA, GL_UNSIGNED_BYTE, upload_.data());
+            static_cast<GLsizei>(height), 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
         texW_ = width;
         texH_ = height;
     } else {
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, static_cast<GLsizei>(width),
-            static_cast<GLsizei>(height), GL_RGBA, GL_UNSIGNED_BYTE, upload_.data());
+            static_cast<GLsizei>(height), GL_RGBA, GL_UNSIGNED_BYTE, pixels);
     }
 
     // ---- 几何：与 CPU 渲染器同一套 fit + scale + 居中裁剪公式 ----
@@ -491,6 +503,7 @@ void GlVideoRenderer::UploadAndDraw(const void* data, unsigned width, unsigned h
     glUniform1i(uniFilter_, filterId_.load(std::memory_order_relaxed));
     glUniform1f(uniIntensity_,
         static_cast<GLfloat>(filterIntensity_.load(std::memory_order_relaxed)));
+    glUniform1i(uniSwapRB_, directXrgb ? 1 : 0);
     glUniform4f(uniTexRect_, static_cast<GLfloat>(u0), static_cast<GLfloat>(v0),
         static_cast<GLfloat>(u1), static_cast<GLfloat>(v1));
 

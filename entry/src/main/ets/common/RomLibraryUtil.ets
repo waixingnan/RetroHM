@@ -285,21 +285,31 @@ function readMdInternalTitle(romPath: string, romSize: number): string {
   return (bestScore >= 1003 || (bestScore >= 6 && bestScore < 1000)) ? best : '';
 }
 
+/** 内部标题缓存：key = 路径|大小（大小变化即视为内容变化），避免重复同步读取 ROM 头 */
+const gInternalTitleCache: Map<string, string> = new Map<string, string>();
+
 /**
  * 读取 ROM 内部标题（按扩展名选择解析器；NES/FDS 系无内部标题，
  * CD 镜像（cue）无标准 ROM 头，均返回空串）。
  */
 export function internalTitleOf(romPath: string, romSize: number, ext: string): string {
+  // 缓存：列表每次刷新（onPageShow/导入/删除）都会扫全部 ROM，
+  // 命中缓存后不再同步打开文件读头部，避免主线程 IO 抖动
+  const cacheKey = `${romPath}|${romSize}`;
+  const cached = gInternalTitleCache.get(cacheKey);
+  if (cached !== undefined) {
+    return cached;
+  }
+  let title = '';
   if (ext === 'gb' || ext === 'dmg' || ext === 'sgb' || ext === 'gbc') {
-    return readGbInternalTitle(romPath, romSize);
+    title = readGbInternalTitle(romPath, romSize);
+  } else if (ext === 'smc' || ext === 'sfc' || ext === 'swc' || ext === 'fig') {
+    title = readSnesInternalTitle(romPath, romSize);
+  } else if (ext === 'md' || ext === 'gen' || ext === 'smd' || ext === 'bin') {
+    title = readMdInternalTitle(romPath, romSize);
   }
-  if (ext === 'smc' || ext === 'sfc' || ext === 'swc' || ext === 'fig') {
-    return readSnesInternalTitle(romPath, romSize);
-  }
-  if (ext === 'md' || ext === 'gen' || ext === 'smd' || ext === 'bin') {
-    return readMdInternalTitle(romPath, romSize);
-  }
-  return '';
+  gInternalTitleCache.set(cacheKey, title);
+  return title;
 }
 
 /** 标题归一化键：小写、仅保留字母数字（内部标题常无空格或被截断） */

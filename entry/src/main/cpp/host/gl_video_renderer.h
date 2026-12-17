@@ -101,6 +101,7 @@ private:
     GLint uniFilter_ = -1;
     GLint uniIntensity_ = -1;
     GLint uniTexRect_ = -1;   // 源采样窗口（含居中裁剪）：xy=左上 uv，zw=右下 uv
+    GLint uniSwapRB_ = -1;    // XRGB8888 零拷贝直传时在着色器内交换 R/B
 
     unsigned texW_ = 0;       // 当前纹理宽（核心帧宽）
     unsigned texH_ = 0;       // 当前纹理高

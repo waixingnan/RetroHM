@@ -31,15 +31,17 @@ export struct FavoritesTab {
   @Event onDeleteRom: (rom: RomEntry) => void = (rom: RomEntry) => {
   };
 
-  /** 取收藏的 ROM 列表（按收藏名单过滤游戏库；coreId 为空的历史残留条目不可进入详情） */
-  private favoriteRoms(): RomEntry[] {
+  /** 收藏的 ROM 列表（按收藏名单过滤游戏库；coreId 为空的历史残留条目不可进入详情）。
+   *  用 @Computed 缓存：仅在 romList / favoriteNames 变化时重算，避免每次重建都过滤全量列表。 */
+  @Computed
+  get favoriteList(): RomEntry[] {
     return this.romList.filter((rom: RomEntry): boolean =>
       rom.coreId !== '' && isFavorite(this.favoriteNames, rom.name));
   }
 
   build() {
     Column() {
-      if (this.favoriteRoms().length === 0) {
+      if (this.favoriteList.length === 0) {
         Column({ space: 12 }) {
           Text('⭐')
             .fontSize(48)
@@ -57,7 +59,7 @@ export struct FavoritesTab {
         .justifyContent(FlexAlign.Center)
       } else {
         List({ space: 8, scroller: this.scroller }) {
-          ForEach(this.favoriteRoms(), (rom: RomEntry) => {
+          ForEach(this.favoriteList, (rom: RomEntry) => {
             ListItem() {
               RomRow({
                 rom: rom,

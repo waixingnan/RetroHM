@@ -51,6 +51,10 @@ export struct GameTab {
   @Local selectedNames: string[] = [];
   /** 当前分类页签索引（全选/取消全选作用域） */
   @Local currentCategoryIndex: number = 0;
+  /** 各分类页签的 ROM 列表缓存：romList 变化时重建，避免渲染期反复 filter 全量列表 */
+  @Local categoryRoms: RomEntry[][] = [];
+  /** 宿主未提供滚动控制器时的兜底实例（避免 build 内新建 Scroller 导致滚动位置丢失） */
+  private fallbackScroller: Scroller = new Scroller();
   /** 网格列数：随窗口宽度自适应（设备越大/越宽列数越多，适配平板/PC 横屏） */
   @Local gridColumns: number = 2;
   /** 按压中的元素 key（驱动多选栏按钮按压反馈） */
@@ -69,6 +73,23 @@ export struct GameTab {
 
   aboutToAppear(): void {
     this.setupGridColumns();
+    this.rebuildCategoryRoms();
+  }
+
+  /** romList 变化（导入/删除/刷新）时重建各分类缓存 */
+  @Monitor('romList')
+  onRomListChanged(): void {
+    this.rebuildCategoryRoms();
+  }
+
+  /** 按扩展名把 ROM 列表切分为各分类页签的子列表（一次性 O(n*m)，渲染时直接取缓存） */
+  private rebuildCategoryRoms(): void {
+    const out: RomEntry[][] = [];
+    for (const cat of ROM_CATEGORIES) {
+      out.push(this.romList.filter((rom: RomEntry): boolean =>
+        cat.extensions.indexOf(extensionOf(rom.name)) >= 0));
+    }
+    this.categoryRoms = out;
   }
 
   aboutToDisappear(): void {
@@ -115,14 +136,10 @@ export struct GameTab {
     return parts.join(' ');
   }
 
-  /** 取某一分类页签下的 ROM 列表：按扩展名匹配（GB 与 GBC 共用 gambatte 核心但分属不同页签） */
+  /** 取某一分类页签下的 ROM 列表：直接读缓存（romList 变化时由 rebuildCategoryRoms 重建） */
   private romsOfCategory(index: number): RomEntry[] {
-    const cat = ROM_CATEGORIES[index];
-    if (cat === undefined) {
-      return [];
-    }
-    return this.romList.filter((rom: RomEntry): boolean =>
-      cat.extensions.indexOf(extensionOf(rom.name)) >= 0);
+    const cached = this.categoryRoms[index];
+    return cached !== undefined ? cached : [];
   }
 
   /** 长按菜单「多选删除」：进入多选模式并选中当前项 */
@@ -240,7 +257,7 @@ export struct GameTab {
       .justifyContent(FlexAlign.Center)
     } else if (this.displayMode === 'grid') {
       // 网格模式：卡片式大海报（列数随窗口宽度自适应，设备越大列越多），点击进详情，星标收藏
-      Grid(this.scrollers[index] ?? new Scroller()) {
+      Grid((this.scrollers[index] ?? this.fallbackScroller)) {
         ForEach(this.romsOfCategory(index), (rom: RomEntry) => {
           GridItem() {
             RomCard({
@@ -272,7 +289,7 @@ export struct GameTab {
       .height('100%')
       .padding({ left: 16, right: 16, top: 4, bottom: this.bottomInset + 4 })
     } else {
-      List({ space: 8, scroller: this.scrollers[index] ?? new Scroller() }) {
+      List({ space: 8, scroller: (this.scrollers[index] ?? this.fallbackScroller) }) {
         ForEach(this.romsOfCategory(index), (rom: RomEntry) => {
           ListItem() {
             RomRow({
