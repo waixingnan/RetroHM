@@ -71,6 +71,10 @@
     {
       "name": "mine_icon_bg_qq",
       "value": "#1B3A4D"
+    },
+    {
+      "name": "gamepad_placeholder_bg",
+      "value": "#1B3A4D"
     }
   ]
 }

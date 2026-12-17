@@ -16,12 +16,16 @@ import {
   ensureThumbnail,
   extractFrameCover,
   hasThumbnail,
+
+  isBlankThumbnail,
+
   refreshThumbnail,
   saveCustomThumbnail,
   thumbnailUriOf,
   ThumbFetchResult,
 } from '../../common/ThumbnailUtil';
 import { BusinessError } from '@kit.BasicServicesKit';
+import { GamepadPlaceholder } from './GamepadPlaceholder';
 
 /** 按压反馈时长 */
 const PRESSED_DURATION = 100;
@@ -52,24 +56,39 @@ export struct RomCard {
   };
   /** 封面缓存路径（空串表示无封面，展示首字母色块） */
   @Local thumbPath: string = '';
+  /** 封面为纯黑/纯白（无效）时回退手柄图标占位 */
+  @Local useFallback: boolean = false;
   /** 是否按压中（驱动卡片按压缩放反馈） */
   @Local pressed: boolean = false;
 
+  /** 设置封面路径并检测是否纯黑/纯白（无效封面）→ 无效时回退手柄图标占位 */
+  private applyThumb(path: string): void {
+    this.thumbPath = path;
+    this.useFallback = false;
+    if (path !== '') {
+      isBlankThumbnail(path).then((blank: boolean) => {
+        // 仅当当前仍显示该路径时应用结果（避免异步回调时封面已切换）
+        if (this.thumbPath === path) {
+          this.useFallback = blank;
+        }
+      });
+    }
+  }
   aboutToAppear(): void {
     const filesDir = getContext(this).filesDir;
     if (hasThumbnail(filesDir, this.rom.name)) {
-      this.thumbPath = thumbnailUriOf(filesDir, this.rom.name);
+      this.applyThumb(thumbnailUriOf(filesDir, this.rom.name));
       return;
     }
     ensureThumbnail(filesDir, this.rom).then((ok: boolean) => {
       if (ok) {
-        this.thumbPath = thumbnailUriOf(filesDir, this.rom.name);
+        this.applyThumb(thumbnailUriOf(filesDir, this.rom.name));
         return;
       }
       // 网络封面不可用：回退用游戏实际画面生成封面
       extractFrameCover(filesDir, this.rom, false).then((frameOk: boolean) => {
         if (frameOk) {
-          this.thumbPath = thumbnailUriOf(filesDir, this.rom.name);
+          this.applyThumb(thumbnailUriOf(filesDir, this.rom.name));
         }
       });
     });
@@ -81,7 +100,7 @@ export struct RomCard {
     this.getUIContext().getPromptAction().showToast({ message: $r('app.string.romcard_generating_cover') });
     const ok = await extractFrameCover(filesDir, this.rom, true);
     if (ok) {
-      this.thumbPath = thumbnailUriOf(filesDir, this.rom.name);
+      this.applyThumb(thumbnailUriOf(filesDir, this.rom.name));
       this.getUIContext().getPromptAction().showToast({ message: $r('app.string.romcard_cover_generated') });
     } else {
       this.getUIContext().getPromptAction().showToast({ message: $r('app.string.romcard_cover_generate_failed'), duration: 3500 });
@@ -102,7 +121,7 @@ export struct RomCard {
       }
       const filesDir = getContext(this).filesDir;
       if (await saveCustomThumbnail(filesDir, this.rom.name, uri)) {
-        this.thumbPath = thumbnailUriOf(filesDir, this.rom.name);
+        this.applyThumb(thumbnailUriOf(filesDir, this.rom.name));
         this.getUIContext().getPromptAction().showToast({ message: $r('app.string.romcard_cover_updated') });
       }
     } catch (error) {
@@ -117,7 +136,7 @@ export struct RomCard {
     this.getUIContext().getPromptAction().showToast({ message: $r('app.string.romcard_fetching_cover') });
     const result = await refreshThumbnail(filesDir, this.rom);
     if (result === ThumbFetchResult.SUCCESS) {
-      this.thumbPath = thumbnailUriOf(filesDir, this.rom.name);
+      this.applyThumb(thumbnailUriOf(filesDir, this.rom.name));
       this.getUIContext().getPromptAction().showToast({ message: $r('app.string.romcard_cover_updated') });
     } else if (result === ThumbFetchResult.NETWORK_ERROR) {
       this.getUIContext().getPromptAction().showToast({ message: $r('app.string.romcard_network_error'), duration: 3500 });
@@ -161,19 +180,24 @@ export struct RomCard {
     Column() {
       // 海报区：封面 3:4（无缓存回退首字母色块），右上角悬浮收藏星标
       Stack({ alignContent: Alignment.TopEnd }) {
-        if (this.thumbPath !== '') {
+        if (this.thumbPath !== '' && !this.useFallback) {
           Image(this.thumbPath)
             .draggable(false)
             .width('100%')
             .aspectRatio(0.75)
             .objectFit(ImageFit.Cover)
             .borderRadius(12)
-            .shadow({
-              radius: 14,
-              color: '#40000000',
-              offsetX: 0,
-              offsetY: 6,
-            })
+        } else if (this.useFallback) {
+          // 纯黑/纯白无效封面：米粒风格手柄占位（与卡片封面同尺寸 3:4 区域）
+          Column() {
+            GamepadPlaceholder({ boxSize: 64 })
+          }
+          .width('100%')
+          .aspectRatio(0.75)
+          .borderRadius(12)
+          .justifyContent(FlexAlign.Center)
+          .alignItems(HorizontalAlign.Center)
+          .backgroundColor($r('app.color.gamepad_placeholder_bg'))
         } else {
           Column() {
             Text(this.rom.displayName.substring(0, 1).toUpperCase())
@@ -189,12 +213,6 @@ export struct RomCard {
           .linearGradient({
             angle: 180,
             colors: [[$r('app.color.accent_gradient_start'), 0], [$r('app.color.accent_gradient_end'), 1]],
-          })
-          .shadow({
-            radius: 14,
-            color: '#40000000',
-            offsetX: 0,
-            offsetY: 6,
           })
         }
         // 右上角标记：多选模式显示勾选标记（选中实心高亮），普通模式显示收藏星标

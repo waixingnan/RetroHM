@@ -15,6 +15,9 @@ import {
   ensureThumbnail,
   extractFrameCover,
   hasThumbnail,
+
+  isBlankThumbnail,
+
   refreshThumbnail,
   saveCustomThumbnail,
   thumbnailUriOf,
@@ -23,6 +26,7 @@ import {
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import { BusinessError } from '@kit.BasicServicesKit';
+import { GamepadPlaceholder } from './GamepadPlaceholder';
 
 /** 按压反馈时长 */
 const PRESSED_DURATION = 100;
@@ -53,6 +57,8 @@ export struct RomRow {
   };
   /** 封面缓存路径（空串表示无封面，展示首字母色块） */
   @Local thumbPath: string = '';
+  /** 封面为纯黑/纯白（无效）时回退手柄图标占位 */
+  @Local useFallback: boolean = false;
   /** 是否按压中（驱动行卡片按压缩放反馈） */
   @Local pressed: boolean = false;
 
@@ -60,22 +66,35 @@ export struct RomRow {
     this.loadThumb();
   }
 
+  /** 设置封面路径并检测是否纯黑/纯白（无效封面）→ 无效时回退手柄图标占位 */
+  private applyThumb(path: string): void {
+    this.thumbPath = path;
+    this.useFallback = false;
+    if (path !== '') {
+      isBlankThumbnail(path).then((blank: boolean) => {
+        // 仅当当前仍显示该路径时应用结果（避免异步回调时封面已切换）
+        if (this.thumbPath === path) {
+          this.useFallback = blank;
+        }
+      });
+    }
+  }
   /** 加载封面：命中缓存立即显示；未命中入队下载，完成后刷新 */
   private loadThumb(): void {
     const filesDir = getContext(this).filesDir;
     if (hasThumbnail(filesDir, this.rom.name)) {
-      this.thumbPath = thumbnailUriOf(filesDir, this.rom.name);
+      this.applyThumb(thumbnailUriOf(filesDir, this.rom.name));
       return;
     }
     ensureThumbnail(filesDir, this.rom).then((ok: boolean) => {
       if (ok) {
-        this.thumbPath = thumbnailUriOf(filesDir, this.rom.name);
+        this.applyThumb(thumbnailUriOf(filesDir, this.rom.name));
         return;
       }
       // 网络封面不可用：回退用游戏实际画面生成封面
       extractFrameCover(filesDir, this.rom, false).then((frameOk: boolean) => {
         if (frameOk) {
-          this.thumbPath = thumbnailUriOf(filesDir, this.rom.name);
+          this.applyThumb(thumbnailUriOf(filesDir, this.rom.name));
         }
       });
     });
@@ -87,7 +106,7 @@ export struct RomRow {
     this.getUIContext().getPromptAction().showToast({ message: $r('app.string.romrow_generating_cover') });
     const ok = await extractFrameCover(filesDir, this.rom, true);
     if (ok) {
-      this.thumbPath = thumbnailUriOf(filesDir, this.rom.name);
+      this.applyThumb(thumbnailUriOf(filesDir, this.rom.name));
       this.getUIContext().getPromptAction().showToast({ message: $r('app.string.romrow_cover_generated') });
     } else {
       this.getUIContext().getPromptAction().showToast({ message: $r('app.string.romrow_cover_generate_failed'), duration: 3500 });
@@ -108,7 +127,7 @@ export struct RomRow {
       }
       const filesDir = getContext(this).filesDir;
       if (await saveCustomThumbnail(filesDir, this.rom.name, uri)) {
-        this.thumbPath = thumbnailUriOf(filesDir, this.rom.name);
+        this.applyThumb(thumbnailUriOf(filesDir, this.rom.name));
         this.getUIContext().getPromptAction().showToast({ message: $r('app.string.romrow_cover_updated') });
       }
     } catch (error) {
@@ -178,12 +197,12 @@ export struct RomRow {
           .backgroundColor(this.selected ? $r('app.color.accent_primary') : '#59000000')
       }
 
-      // 封面图（无缓存回退首字母色块）
-      if (this.thumbPath !== '') {
+      // 封面图：正常显示缩略图；纯黑/纯白无效封面回退手柄占位；无封面回退首字母色块
+      if (this.thumbPath !== '' && !this.useFallback) {
         Image(this.thumbPath)
           .draggable(false)
           .width(44)
-          .height(44)
+          .aspectRatio(0.75)
           .borderRadius(12)
           .objectFit(ImageFit.Cover)
           .clip(true)
@@ -191,6 +210,8 @@ export struct RomRow {
             hilog.error(0x0000, 'RetroThumb',
               'row image load failed %{public}s: %{public}s', this.rom.name, err.message);
           })
+      } else if (this.useFallback) {
+        GamepadPlaceholder({ boxSize: 44 })
       } else {
         Column() {
           Text(this.rom.displayName.substring(0, 1).toUpperCase())
@@ -199,7 +220,7 @@ export struct RomRow {
             .fontColor(Color.White)
         }
         .width(44)
-        .height(44)
+        .aspectRatio(0.75)
         .borderRadius(12)
         .justifyContent(FlexAlign.Center)
         // 占位背景：品牌蓝上下渐变（深 → 浅）
@@ -243,7 +264,7 @@ export struct RomRow {
         })
     }
     .width('100%')
-    .padding(12)
+    .padding(8)
     .borderRadius(12)
     .backgroundColor($r('app.color.card_background'))
     // 多选模式下选中行高亮描边（恒定 2px 透明边框避免选中时布局跳动）

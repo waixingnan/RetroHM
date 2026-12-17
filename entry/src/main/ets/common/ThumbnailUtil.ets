@@ -849,3 +849,53 @@ export async function saveCustomThumbnail(filesDir: string, romName: string,
     fs.closeSync(src);
   }
 }
+
+/** 封面空白检测缓存：key = 封面路径，value = 是否纯黑/纯白（无效封面） */
+const blankThumbCache: Map<string, boolean> = new Map<string, boolean>();
+
+/**
+ * 检测封面图是否为纯黑/纯白（无效封面）：
+ * 降采样到 16×16 解码，平均亮度 < 12（纯黑）或 > 243（纯白）视为无效；
+ * 解码失败也视为无效（回退占位更安全）。结果按路径缓存，滚动无重复开销。
+ */
+export async function isBlankThumbnail(path: string): Promise<boolean> {
+  const cached = blankThumbCache.get(path);
+  if (cached !== undefined) {
+    return cached;
+  }
+  let blank = true;
+  let file: fs.File | null = null;
+  try {
+    // path 为 file:// URI，需先取 fd 再解码（image.createImageSource 不接受 URI 字符串）
+    file = fs.openSync(path, fs.OpenMode.READ_ONLY);
+    const source = image.createImageSource(file.fd);
+    const desiredSize: image.Size = { width: 16, height: 16 };
+    const pixelMap = await source.createPixelMap({ desiredSize });
+    const buf = new ArrayBuffer(16 * 16 * 4);
+    await pixelMap.readPixelsToBuffer(buf);
+    const px = new Uint8Array(buf);
+    let sum = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      sum += (px[i] + px[i + 1] + px[i + 2]) / 3;
+    }
+    const avg = sum / (px.length / 4);
+    blank = avg < 12 || avg > 243;
+    pixelMap.release();
+    source.release();
+  } catch (error) {
+    const err = error as BusinessError;
+    hilog.warn(LOG_DOMAIN, LOG_TAG, 'blank check failed %{public}s: %{public}s', path, err.message);
+    blank = true;
+  } finally {
+    if (file !== null) {
+      fs.closeSync(file);
+    }
+  }
+  blankThumbCache.set(path, blank);
+  return blank;
+}
+
+/** 清除某封面的空白检测缓存（重新生成/自定义封面后调用，使新图重新检测） */
+export function invalidateBlankThumbnail(path: string): void {
+  blankThumbCache.delete(path);
+}
