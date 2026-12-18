@@ -342,6 +342,9 @@ struct Game {
   /** 右侧设置面板显隐 */
   @Local showSettingsPanel: boolean = false;
 
+  /** 设置面板「编辑按键」按钮按下反馈 */
+  @Local padEditBtnPressed: boolean = false;
+
   /** 编辑按键位置悬浮面板显隐（设置面板「编辑按键位置」按钮点开；
    *  与手柄同层布局，显示时可直接拖动按键，非模态） */
   @Local showPadEditPanel: boolean = false;
@@ -1534,20 +1537,38 @@ struct Game {
             // （拖动滑杆预览时隐藏但保留占位）
             Column() {
               Row({ space: 10 }) {
-                Column({ space: 5 }) {
+                Column({ space: 1 }) {
                   Text($r('app.string.game_edit_buttons'))
                     .fontSize(14)
                     .fontWeight(FontWeight.Bold)
                     .fontColor($r('app.color.text_primary'))
-                  Text('🎮')
-                    .fontSize(24)
-                    .lineHeight(26)
+                  // 图标与主界面底部导航「游戏」页签一致（系统手柄符号）
+                  Stack() {
+                    SymbolGlyph($r('sys.symbol.gamecontroller'))
+                      .fontSize(30)
+                      .fontColor([$r('app.color.accent_primary')])
+                  }
+                  .width(36)
+                  .height(36)
+                  .borderRadius(18)
+                  .backgroundColor($r('app.color.mine_icon_bg_pad'))
+                  .margin({ top: -2 })
                 }
                 .layoutWeight(1)
                 .height(76)
                 .justifyContent(FlexAlign.Center)
                 .borderRadius(12)
                 .backgroundColor($r('app.color.divider_color'))
+                // 按下反馈与其它按钮一致：仅缩放（背景色过渡会在打开面板时闪烁）
+                .scale({ x: this.padEditBtnPressed ? 0.94 : 1, y: this.padEditBtnPressed ? 0.94 : 1 })
+                .animation({ duration: 100, curve: Curve.FastOutSlowIn })
+                .onTouch((event: TouchEvent) => {
+                  if (event.type === TouchType.Down) {
+                    this.padEditBtnPressed = true;
+                  } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
+                    this.padEditBtnPressed = false;
+                  }
+                })
                 .onClick(() => {
                   // 互斥关闭设置面板/即时存档弹窗，打开悬浮编辑面板（与手柄同层，非模态）
                   this.openExclusive('padEdit');
