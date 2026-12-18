@@ -133,14 +133,15 @@ void main() {
                   tap(texCo + vec2(texel.x, texel.y)), cx);
     vec3 col = mix(c0, c1, curveDistance(dist.y, 1.0));
 
-    col = pow(col, vec3(2.0)); // GAMMA_INPUT
+    col = col * col; // GAMMA_INPUT（等价 pow(col, 2.0)，省一次超越函数）
 
     // 扫描线：按像素亮度自适应束宽，频率对齐源像素行
     float luma = dot(vec3(0.2126, 0.7152, 0.0722), col);
     float bright = (max(col.r, max(col.g, col.b)) + luma) * 0.5;
     float scanBright = clamp(bright, 0.35, 0.65);
-    float scanWeight = 1.0 - pow(cos(uv.y * 2.0 * 3.14159265 * uSrcSize.y) * 0.5 + 0.5, 1.5)
-        * uIntensity;
+    // 1.5 次幂用 s*sqrt(s) 代替 pow(s, 1.5)（s >= 0）
+    float s = cos(uv.y * 2.0 * 3.14159265 * uSrcSize.y) * 0.5 + 0.5;
+    float scanWeight = 1.0 - (s * sqrt(s)) * uIntensity;
 
     // RGB 点阵掩膜（MASK_STRENGTH 0.3，按屏幕像素相位取三通道之一）。
     // 掩膜把每像素的两个通道压暗，是 CRT 偏暗的主因，这里随强度收浅并在下面提亮补偿。
@@ -191,13 +192,19 @@ vec3 samplePix(vec2 pixel) {
     return tap(uv);
 }
 
+// exp(-x) 的有理近似（x >= 0，误差 <2%，点阵衰减曲线观感一致）：
+// 每次 lookup 都要算一次 exp，9 tap 时是主要 ALU 开销，改乘加后随之下降
+float fastExpNeg(float x) {
+    return 1.0 / (1.0 + x + 0.4805 * x * x + 0.2351 * x * x * x);
+}
+
 // 单个点的亮度衰减：距点中心越远越暗（原版 lookup）
 vec3 lookup(vec2 local, vec2 offset, vec3 color) {
     vec2 delta = local - (offset + vec2(0.5));
     float d = sqrt(dot(delta, delta));
     float bright = dot(color, vec3(0.30, 0.59, 0.11));
     float bloom = mix(1.05, 0.95, bright); // 1.0 ± shine(0.05)
-    return color * exp(-2.4 * d * bloom);
+    return color * fastExpNeg(2.4 * d * bloom);
 }
 
 void main() {
