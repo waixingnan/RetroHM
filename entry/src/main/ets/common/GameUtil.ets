@@ -223,7 +223,7 @@ export function defaultGameSettings(): GameSettingsData {
     orientation: 'auto',
     swapPad: false,
     useStick: true, // 方向控制默认使用摇杆
-    padScale: 1.0,
+    padScale: 0.8,
     padOpacity: 1.0,
     screenScale: 1.0,
     screenRatio: 'fit',

@@ -139,6 +139,8 @@ const PORTRAIT_START_GAP: number = 50;
 struct PadButton {
   /** 按钮显示文字（A/B/X/Y/方向箭头等） */
   @Param labelText: string = '';
+  /** 标签旋转角度（°）：四个方向键共用同一字形旋转，保证外观完全一致 */
+  @Param labelRotate: number = 0;
   /** 按钮直径（vp） */
   @Param buttonDiameter: number = 56;
   /** 编辑模式：触摸用于拖拽而非输入 */
@@ -156,6 +158,7 @@ struct PadButton {
       .fontWeight(FontWeight.Bold)
       .fontColor(Color.White)
       .textAlign(TextAlign.Center)
+      .rotate({ angle: this.labelRotate })
       .width(this.buttonDiameter)
       .height(this.buttonDiameter)
       .borderRadius(this.buttonDiameter / 2)
@@ -332,7 +335,7 @@ struct Game {
   /** 使用摇杆替代十字方向键（来自每游戏设置） */
   @Local useStick: boolean = true;
   /** 按键大小缩放（来自每游戏设置） */
-  @Local padScale: number = 1.0;
+  @Local padScale: number = 0.8;
   /** 按键透明度（来自每游戏设置） */
   @Local padOpacity: number = 1.0;
   /** 按键编辑模式：单独拖动各按键调整位置 */
@@ -726,6 +729,24 @@ struct Game {
     return this.isPortrait() ? -35 * this.padScale - 12 : 85 * this.padScale;
   }
 
+  /** 开始/选择横屏时的层内 y（vp）：帧率显示底部与方向键组顶部之间的中点 */
+  private startSelectY(): number {
+    const layerTop = this.screenH - 18 - 170 * this.padScale;
+    const dirTop = layerTop + 5 * this.padScale; // 方向键组顶部（中心 85·s，半径 80·s）
+    const frameBottom = 53; // 顶栏帧率胶囊底边（内容坐标，vp；实测顶栏高度）
+    return (dirTop + frameBottom) * 0.5 - layerTop;
+  }
+
+  /** 开始/选择中心 x（vp）：竖屏屏幕居中；
+   *  横屏并排于方向键中心两侧，两个胶囊之间留 20vp 间距 */
+  private startSelectX(isStart: boolean): number {
+    if (this.isPortrait()) {
+      return 0.5 * this.screenW;
+    }
+    const offset = 28 * this.padScale + 10; // 半宽 28·s + 半间距 10
+    return this.dirBaseX() + (isStart ? -offset : offset);
+  }
+
   /** 计算某按键元素的编辑几何（group: 0=方向键 1=开始 2=选择 3=A 4=B 5=X 6=Y）：
    *  baseX/baseY 为元素中心在屏幕坐标系的默认位置（不含用户偏移） */
   private editElemGeom(group: number): EditElemGeom {
@@ -747,19 +768,29 @@ struct Game {
         ox = this.padDirDx;
         oy = this.padDirDy;
         break;
-      case 1: // 开始（中点上方，胶囊形；竖屏整体上移避开两侧按键）
-        baseY = this.screenH - 18 - 170 * s + this.padCenterY() - 20 * s;
+      case 1: // 开始（竖屏：中点上方；横屏：方向键组正上方并排）
         halfW = 28 * s;
         halfH = 15 * s;
         ox = this.padStartDx;
         oy = this.padStartDy;
+        if (this.isPortrait()) {
+          baseY = this.screenH - 18 - 170 * s + this.padCenterY() - 20 * s;
+        } else {
+          baseX = this.startSelectX(true);
+          baseY = this.screenH - 18 - 170 * s + this.startSelectY();
+        }
         break;
-      case 2: // 选择（中点下方，胶囊形；竖屏整体上移避开两侧按键）
-        baseY = this.screenH - 18 - 170 * s + this.padCenterY() + 20 * s;
+      case 2: // 选择（竖屏：中点下方；横屏：方向键组正上方并排）
         halfW = 28 * s;
         halfH = 15 * s;
         ox = this.padSelectDx;
         oy = this.padSelectDy;
+        if (this.isPortrait()) {
+          baseY = this.screenH - 18 - 170 * s + this.padCenterY() + 20 * s;
+        } else {
+          baseX = this.startSelectX(false);
+          baseY = this.screenH - 18 - 170 * s + this.startSelectY();
+        }
         break;
       case 3: // A（菱形右侧）
         baseX = this.abxyBaseX() + d;
@@ -1341,22 +1372,22 @@ struct Game {
       Grid() {
         GridItem() { Text('').width(1).height(1) }
         GridItem() {
-          PadButton({ labelText: '▲', buttonDiameter: 52 * this.padScale,
+          PadButton({ labelText: '\u25B2', labelRotate: 0, buttonDiameter: 52 * this.padScale,
             onButtonTouch: (down: boolean) => this.touchPadButton(PAD_UP, down) })
         }
         GridItem() { Text('').width(1).height(1) }
         GridItem() {
-          PadButton({ labelText: '\u25C0\uFE0E', buttonDiameter: 52 * this.padScale,
+          PadButton({ labelText: '\u25B2', labelRotate: 270, buttonDiameter: 52 * this.padScale,
             onButtonTouch: (down: boolean) => this.touchPadButton(PAD_LEFT, down) })
         }
         GridItem() { Text('').width(1).height(1) }
         GridItem() {
-          PadButton({ labelText: '\u25B6\uFE0E', buttonDiameter: 52 * this.padScale,
+          PadButton({ labelText: '\u25B2', labelRotate: 90, buttonDiameter: 52 * this.padScale,
             onButtonTouch: (down: boolean) => this.touchPadButton(PAD_RIGHT, down) })
         }
         GridItem() { Text('').width(1).height(1) }
         GridItem() {
-          PadButton({ labelText: '▼', buttonDiameter: 52 * this.padScale,
+          PadButton({ labelText: '\u25B2', labelRotate: 180, buttonDiameter: 52 * this.padScale,
             onButtonTouch: (down: boolean) => this.touchPadButton(PAD_DOWN, down) })
         }
         GridItem() { Text('').width(1).height(1) }
@@ -1407,7 +1438,8 @@ struct Game {
       .border({ width: this.editMode ? 1 : 0, color: '#FFD54F' })
       .scale({ x: this.padStartPressed ? 0.88 : 1, y: this.padStartPressed ? 0.88 : 1 })
       .animation({ duration: 80, curve: Curve.FastOutSlowIn })
-      .position({ x: '50%', y: this.padCenterY() - 20 * this.padScale })
+      .position({ x: this.startSelectX(true),
+        y: this.isPortrait() ? this.padCenterY() - 20 * this.padScale : this.startSelectY() })
       .markAnchor({ x: 28 * this.padScale, y: 15 * this.padScale })
       .translate({ x: this.padStartDx, y: this.padStartDy })
       .zIndex(this.isEditTop(1) ? 100 : 1)
@@ -1438,7 +1470,8 @@ struct Game {
       .border({ width: this.editMode ? 1 : 0, color: '#FFD54F' })
       .scale({ x: this.padSelectPressed ? 0.88 : 1, y: this.padSelectPressed ? 0.88 : 1 })
       .animation({ duration: 80, curve: Curve.FastOutSlowIn })
-      .position({ x: '50%', y: this.padCenterY() + 20 * this.padScale })
+      .position({ x: this.startSelectX(false),
+        y: this.isPortrait() ? this.padCenterY() + 20 * this.padScale : this.startSelectY() })
       .markAnchor({ x: 28 * this.padScale, y: 15 * this.padScale })
       .translate({ x: this.padSelectDx, y: this.padSelectDy })
       .zIndex(this.isEditTop(2) ? 100 : 1)

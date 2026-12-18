@@ -241,6 +241,27 @@ struct PadLayoutPage {
     this.padYDy = o.padYDy;
   }
 
+  /** 开始/选择胶囊中心 y（真实屏幕坐标）：竖屏位于画面区下方；
+   *  横屏位于帧率显示底边与方向键组顶边之间的中点 */
+  private startSelectY(isStart: boolean): number {
+    if (this.isPortraitPreview()) {
+      return this.layerTopY() + this.padCenterY() + (isStart ? -20 : 20);
+    }
+    const dirTop = this.layerTopY() + 5; // 方向键组顶部（与 Game.ets 保持一致）
+    const frameBottom = 53; // 顶栏帧率胶囊底边（与 Game.ets 一致）
+    return (dirTop + frameBottom) * 0.5;
+  }
+
+  /** 开始/选择中心 x（真实屏幕坐标）：竖屏居中；
+   *  横屏并排于方向键中心两侧，两个胶囊之间留 20vp 间距 */
+  private startSelectX(isStart: boolean): number {
+    if (this.isPortraitPreview()) {
+      return this.realW * 0.5;
+    }
+    const offset = 28 + 10; // 半宽 28 + 半间距 10（与 Game.ets 一致）
+    return this.dirBaseX() + (isStart ? -offset : offset);
+  }
+
   /** 计算某按键元素的编辑几何（真实屏幕坐标；group: 0=方向键 1=开始 2=选择 3=A 4=B 5=X 6=Y） */
   private editElemGeom(group: number): PadEditGeom {
     const topY = this.layerTopY();
@@ -260,14 +281,16 @@ struct PadLayoutPage {
         oy = this.padDirDy;
         break;
       case 1: // 开始
-        baseY = topY + this.padCenterY() - 20;
+        baseX = this.startSelectX(true);
+        baseY = this.startSelectY(true);
         halfW = 28;
         halfH = 15;
         ox = this.padStartDx;
         oy = this.padStartDy;
         break;
       case 2: // 选择
-        baseY = topY + this.padCenterY() + 20;
+        baseX = this.startSelectX(false);
+        baseY = this.startSelectY(false);
         halfW = 28;
         halfH = 15;
         ox = this.padSelectDx;
@@ -636,7 +659,8 @@ struct PadLayoutPage {
             .borderRadius(12 * this.scaleK)
             .backgroundColor('rgba(255,255,255,0.18)')
             .border({ width: 1, color: '#FFD54F' })
-            .position({ x: '50%', y: (this.layerTopY() + this.padCenterY() - 20) * this.scaleK })
+            .position({ x: this.startSelectX(true) * this.scaleK,
+              y: this.startSelectY(true) * this.scaleK })
             .markAnchor({ x: 28 * this.scaleK, y: 15 * this.scaleK })
             .translate({ x: this.padStartDx * this.scaleK, y: this.padStartDy * this.scaleK })
             .zIndex(this.isEditTop(1) ? 100 : 1)
@@ -655,7 +679,8 @@ struct PadLayoutPage {
             .borderRadius(12 * this.scaleK)
             .backgroundColor('rgba(255,255,255,0.18)')
             .border({ width: 1, color: '#FFD54F' })
-            .position({ x: '50%', y: (this.layerTopY() + this.padCenterY() + 20) * this.scaleK })
+            .position({ x: this.startSelectX(false) * this.scaleK,
+              y: this.startSelectY(false) * this.scaleK })
             .markAnchor({ x: 28 * this.scaleK, y: 15 * this.scaleK })
             .translate({ x: this.padSelectDx * this.scaleK, y: this.padSelectDy * this.scaleK })
             .zIndex(this.isEditTop(2) ? 100 : 1)
