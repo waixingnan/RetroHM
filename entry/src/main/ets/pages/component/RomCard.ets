@@ -26,6 +26,7 @@ import {
 } from '../../common/ThumbnailUtil';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { GamepadPlaceholder } from './GamepadPlaceholder';
+import { vibrator } from '@kit.SensorServiceKit';
 
 /** 按压反馈时长 */
 const PRESSED_DURATION = 100;
@@ -173,6 +174,28 @@ export struct RomCard {
         .onClick(() => {
           this.onDeleteRom(this.rom);
         })
+    }
+    .onAppear(() => {
+      this.hapticFeedback(); // 长按弹出菜单时短震一次
+    })
+  }
+
+  /** 长按菜单弹出时的震动反馈（短促一次，设备不支持时静默忽略） */
+  private hapticFeedback(): void {
+    try {
+      vibrator.startVibration({ type: 'time', duration: 20 },
+        { id: 0, usage: 'physicalFeedback' }).catch(() => {
+        // 部分机型不支持 time 类型：回落预设短震
+        vibrator.startVibration({
+          type: 'preset',
+          effectId: vibrator.HapticFeedback.EFFECT_SOFT,
+          count: 1,
+        }, { id: 0, usage: 'physicalFeedback' }).catch(() => {
+          // 无震动能力时忽略
+        });
+      });
+    } catch (error) {
+      // 忽略
     }
   }
 
