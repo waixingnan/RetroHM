@@ -401,6 +401,10 @@
                        "value":  "使用中"
                    },
                    {
+                       "name":  "detail_slot_member_tag",
+                       "value":  "會員解鎖"
+                   },
+                   {
                        "name":  "detail_stick",
                        "value":  "搖桿控制方向"
                    },
@@ -773,14 +777,6 @@
                        "value":  "%1$s 等 %2$d 個檔案"
                    },
                    {
-                       "name":  "index_free_limit_message",
-                       "value":  "免費版最多匯入 %1$d 個遊戲，本次其餘 %2$d 個檔案未匯入。\n\n升級終身會員後不限數量匯入。"
-                   },
-                   {
-                       "name":  "index_free_limit_title",
-                       "value":  "已達到免費版上限"
-                   },
-                   {
                        "name":  "index_got_it",
                        "value":  "知道了"
                    },
@@ -886,11 +882,11 @@
                    },
                    {
                        "name":  "membersheet_benefit_1_desc",
-                       "value":  "免費版最多匯入 3 個遊戲，會員解除數量限制"
+                       "value":  "免費版可使用前 3 個存檔槽；會員可執行 GBA 遊戲，並使用全部存檔槽位"
                    },
                    {
                        "name":  "membersheet_benefit_1_title",
-                       "value":  "不限數量匯入遊戲"
+                       "value":  "解鎖 GBA 遊戲與全部存檔槽"
                    },
                    {
                        "name":  "membersheet_benefit_2_desc",

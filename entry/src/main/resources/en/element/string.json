@@ -401,6 +401,10 @@
                        "value":  "In use"
                    },
                    {
+                       "name":  "detail_slot_member_tag",
+                       "value":  "Member only"
+                   },
+                   {
                        "name":  "detail_stick",
                        "value":  "Analog Stick for Directions"
                    },
@@ -773,14 +777,6 @@
                        "value":  "%1$s and %2$d more files"
                    },
                    {
-                       "name":  "index_free_limit_message",
-                       "value":  "The free version allows importing up to %1$d games. The remaining %2$d files were not imported.\n\nUpgrade to Lifetime Membership to import without limits."
-                   },
-                   {
-                       "name":  "index_free_limit_title",
-                       "value":  "Free Version Limit Reached"
-                   },
-                   {
                        "name":  "index_got_it",
                        "value":  "Got it"
                    },
@@ -886,11 +882,11 @@
                    },
                    {
                        "name":  "membersheet_benefit_1_desc",
-                       "value":  "The free version allows importing up to 3 games; membership removes this limit"
+                       "value":  "Free version uses the first 3 save slots; members can run GBA games and use every save slot"
                    },
                    {
                        "name":  "membersheet_benefit_1_title",
-                       "value":  "Import Unlimited Games"
+                       "value":  "Unlock GBA games and all save slots"
                    },
                    {
                        "name":  "membersheet_benefit_2_desc",

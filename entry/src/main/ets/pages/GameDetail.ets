@@ -40,6 +40,8 @@ import { ensureThumbnail, hasThumbnail, thumbnailPathOf, thumbnailUriOf } from '
 import { ImmersiveUtil } from '../common/ImmersiveUtil';
 import { DominantColorUtil, RgbColor } from '../common/DominantColorUtil';
 import { setStatusBarTransparent } from '../common/StatusBarUtil';
+import { FREE_SLOT_COUNT, MemberFeature, isMemberFeatureLocked } from '../common/MemberUtil';
+import { MemberSheet } from './component/MemberSheet';
 
 /** GameDetailParam —— 详情页路由参数模型（Index 跳转时传入） */
 export interface GameDetailParam {
@@ -114,6 +116,8 @@ struct GameDetail {
   @Local autoLoadSlot: number = 0;
   /** 存档弹窗中当前选中的槽位（与自动存读档槽位联动；-1 未选中/关闭） */
   @Local selectedSlot: number = 0;
+  /** 会员收费组是否限制本机（非会员且不在临时解锁期） */
+  @Local memberLocked: boolean = false;
   @Local orientationMode: string = 'auto';
   @Local swapPad: boolean = false;
   @Local useStick: boolean = true;
@@ -354,14 +358,21 @@ struct GameDetail {
 
   /** 切换自动存读档槽位：槽 1 → … → 槽 10 → 关闭 → 槽 1 */
   private cycleAutoLoadSlot(): void {
-    this.autoLoadSlot = this.autoLoadSlot >= SLOT_COUNT - 1 ? -1 : this.autoLoadSlot + 1;
+    // 非会员只能在「关闭 + 前 FREE_SLOT_COUNT 个槽位」之间循环（更多槽位属于会员收费组）
+    const maxSlot = this.memberLocked ? FREE_SLOT_COUNT - 1 : SLOT_COUNT - 1;
+    this.autoLoadSlot = this.autoLoadSlot >= maxSlot ? -1 : this.autoLoadSlot + 1;
     this.selectedSlot = this.autoLoadSlot; // 与存档弹窗中的选中态保持一致
     this.persistSettings();
   }
 
   /** 点击存档槽位切换选中：同时作为自动存读档槽位。
-   *  已选中的槽位再次点击不取消（避免误触关闭自动存读档） */
+   *  已选中的槽位再次点击不取消（避免误触关闭自动存读档）；
+   *  非会员只能使用前 FREE_SLOT_COUNT 个槽位，其余提示解锁会员 */
   private selectSlot(slot: number): void {
+    if (slot >= FREE_SLOT_COUNT && this.memberLocked) {
+      this.openSheet('member');
+      return;
+    }
     if (this.selectedSlot === slot) {
       return;
     }
@@ -415,11 +426,22 @@ struct GameDetail {
     }
   }
 
+  /** 刷新会员收费组限制状态（已购会员或临时解锁期内不限制）。
+   *  收费组内各功能规则一致（GBA 运行 / 第 4 个起存档槽），统一据此置位 */
+  private refreshMemberState(): void {
+    this.memberLocked = isMemberFeatureLocked(getContext(this).filesDir, MemberFeature.GBA_PLAY);
+  }
+
   /** 开始游戏：直接跳转 Game 页（窗口恒竖屏无转屏动画，
    *  Game 页启动遮罩黑底淡入衔接，无竖横交错中间态） */
   private startGame(): void {
     if (this.launching) {
       return; // 启动中防重复点击
+    }
+    // 收费组：GBA 游戏可导入，运行需要会员（临时解锁期除外）
+    if (this.coreId === 'mgba' && this.memberLocked) {
+      this.openSheet('member');
+      return;
     }
     this.launching = true;
     router.pushUrl({
@@ -499,10 +521,15 @@ struct GameDetail {
    *  由 @Monitor 在关闭流程结束（$$ 回写 false）后补弹 */
   private openSheet(which: string): void {
     this.activeSheet = which;
-    this.sheetDesired = true;
-    if (!this.sheetVisible) {
-      this.sheetVisible = true;
+    // 弹窗已处于打开状态（如存档弹窗内点锁定的槽位切换到会员弹窗）：
+    // 直接切换内容即可，绝不能再留下 sheetDesired——否则用户关闭弹窗时
+    // onSheetVisibleChange 会误判为「关闭期间被吞掉的点击」而重新弹出。
+    if (this.sheetVisible) {
+      this.sheetDesired = false;
+      return;
     }
+    this.sheetDesired = true;
+    this.sheetVisible = true;
   }
 
   /** sheetVisible 变化监听：
@@ -528,6 +555,41 @@ struct GameDetail {
     }
   }
 
+  /** 弹窗自绘标题行：左侧标题 + 右侧圆形关闭按钮。
+   *  不使用系统标题栏（占位高且打开期间 title 无法动态刷新），样式与主界面会员弹窗
+   *  的系统关闭按钮一致（圆形浅灰底 + xmark）。pad：水平内边距（vp） */
+  @Builder
+  private sheetHeader(pad: number) {
+    Row() {
+      Text(this.sheetTitle())
+        .fontSize(20)
+        .fontWeight(FontWeight.Bold)
+        .fontColor($r('app.color.text_primary'))
+      Blank()
+      Button() {
+        SymbolGlyph($r('sys.symbol.xmark'))
+          .fontSize(20)
+          .fontColor([$r('app.color.text_primary')])
+      }
+      .width(40)
+      .height(40)
+      .type(ButtonType.Circle)
+      .backgroundColor('#0D000000')
+      .onClick(() => {
+        this.closeSheet();
+      })
+    }
+    .width('100%')
+    .padding({ left: pad, right: pad, top: 16, bottom: 8 })
+    .alignItems(VerticalAlign.Center)
+  }
+
+  /** 关闭底部弹窗并复位状态 */
+  private closeSheet(): void {
+    this.sheetVisible = false;
+    this.activeSheet = 'none';
+  }
+
   /** 底部弹窗标题（按 activeSheet 分发） */
   private sheetTitle(): ResourceStr {
     if (this.activeSheet === 'saves') {
@@ -551,9 +613,28 @@ struct GameDetail {
       this.slotRenameSheetBuilder();
     } else if (this.activeSheet === 'settings') {
       this.settingsSheetBuilder();
+    } else if (this.activeSheet === 'member') {
+      this.memberSheetBuilder();
     } else {
       this.renameSheetBuilder();
     }
+  }
+
+  /** 会员购买弹层内容：收费组功能（GBA 运行、额外存档槽）拦截时打开 */
+  @Builder
+  private memberSheetBuilder() {
+    MemberSheet({
+      // 弹窗不使用系统标题栏，由 MemberSheet 自绘右上角关闭按钮（样式与系统一致）
+      showClose: true,
+      onClose: (): void => {
+        this.closeSheet();
+      },
+      onPurchased: (): void => {
+        this.refreshMemberState();
+        this.sheetVisible = false;
+        this.activeSheet = 'none';
+      },
+    })
   }
 
   /** 面板小节标题（左侧品牌色竖条 + 加粗标题；扁平列表分组标题，上方留区块间距） */
@@ -577,6 +658,7 @@ struct GameDetail {
   @Builder
   private renameSheetBuilder() {
     Column({ space: 14 }) {
+      this.sheetHeader(0)
       TextInput({ text: this.renameInput, placeholder: $r('app.string.detail_rename_placeholder') })
         .fontSize(15)
         .height(48)
@@ -676,7 +758,9 @@ struct GameDetail {
    *  快捷入口「游戏存档」点击弹出，沉浸材质） */
   @Builder
   private savesSheetBuilder() {
-    Scroll() {
+    Column() {
+      this.sheetHeader(20)
+      Scroll() {
       Column() {
         ForEach(this.slots, (item: StateSlot) => {
           Row() {
@@ -724,6 +808,15 @@ struct GameDetail {
                     .padding({ left: 8, right: 8, top: 2, bottom: 2 })
                     .borderRadius(8)
                     .backgroundColor($r('app.color.item_pressed_background'))
+                }
+                // 非会员：第 FREE_SLOT_COUNT 个之后的槽位需要会员解锁，打「会员解锁」标记
+                if (item.slot >= FREE_SLOT_COUNT && this.memberLocked) {
+                  Text($r('app.string.detail_slot_member_tag'))
+                    .fontSize(10)
+                    .fontColor('#A66A00')
+                    .padding({ left: 6, right: 6, top: 1, bottom: 1 })
+                    .borderRadius(6)
+                    .backgroundColor('#33FFC53D')
                 }
                 // 当前游戏使用的槽位标记（与选中态一致，切换槽位时随之移动）
                 if (this.selectedSlot === item.slot) {
@@ -800,18 +893,21 @@ struct GameDetail {
       .width('100%')
       .padding({ left: 20, right: 20, bottom: 30 })
       .alignItems(HorizontalAlign.Start)
+      }
+      .width('100%')
+      // 撑满标题行之外的剩余高度（MEDIUM/LARGE detent）：内容超出时可上下滚动
+      .layoutWeight(1)
+      .scrollBar(BarState.Off)
     }
     .width('100%')
-    // 撑满 sheet 内容区（MEDIUM/LARGE detent）：内容超出时可上下滚动，
-    // 无高度约束时 Scroll 高度=内容高度，超出部分截断且无法滚动
     .height('100%')
-    .scrollBar(BarState.Off)
   }
 
   /** 存档槽重命名底部弹窗内容（预填当前标签；确定保存并返回存档列表，取消直接返回） */
   @Builder
   private slotRenameSheetBuilder() {
     Column({ space: 14 }) {
+      this.sheetHeader(0)
       TextInput({ text: this.renameInput, placeholder: $r('app.string.detail_slot_rename_placeholder') })
         .fontSize(15)
         .height(48)
@@ -853,7 +949,9 @@ struct GameDetail {
   /** 当前游戏设置底部弹窗内容（快捷入口「当前游戏设置」点击弹出，沉浸材质） */
   @Builder
   private settingsSheetBuilder() {
-    Scroll() {
+    Column() {
+      this.sheetHeader(20)
+      Scroll() {
       Column() {
         // 屏幕方向
         Row() {
@@ -1005,9 +1103,11 @@ struct GameDetail {
       .width('100%')
       .padding({ left: 20, right: 20, top: 6, bottom: 34 })
       .alignItems(HorizontalAlign.Start)
+      }
+      .width('100%')
+      .scrollBar(BarState.Off)
     }
     .width('100%')
-    .scrollBar(BarState.Off)
   }
 
   /** 从磁盘重新加载每游戏设置到页面状态（进页与从 Game 页返回时调用，
@@ -1037,6 +1137,8 @@ struct GameDetail {
     this.romName = params.romName;
     this.displayName = params.displayName;
     this.coreId = params.coreId;
+    // 会员收费组限制状态（进入页面/购买成功/从游戏返回时刷新）
+    this.refreshMemberState();
 
     // 收藏状态
     this.favoriteNames = loadFavoriteNames(getContext(this).filesDir);
@@ -1193,15 +1295,32 @@ struct GameDetail {
           // 底部弹窗（bindSheet 同一组件仅支持一个：重命名/游戏存档/存档重命名/当前游戏设置按 activeSheet 分发）
           .bindSheet($$this.sheetVisible, this.sheetContentBuilder(), {
             preferType: SheetType.BOTTOM,
-            dragBar: true,
+            // 所有底部弹窗都不显示顶部拖动条（一杠）
+            dragBar: false,
+            // 不使用系统标题栏/关闭按钮（title 不传、showClose=false）：
+            // 系统标题栏占位很高且打开期间无法动态刷新（切换弹窗会残留旧标题），
+            // 改为各弹窗内容顶部自绘标题行 + 右侧圆形关闭按钮（见 sheetHeader），
+            // 会员弹窗则直接用弹层内部大标题 + 自绘关闭按钮，内容可紧贴弹窗顶部
             showClose: false,
             detents: (this.activeSheet === 'saves' || this.activeSheet === 'settings')
               ? [SheetSize.MEDIUM, SheetSize.LARGE] : [SheetSize.FIT_CONTENT],
-            title: { title: this.sheetTitle() },
             // 打开动画完成：打开已真正生效，清除意图（打开动画早期蒙层若未拦截
             // 入口点击，activeSheet 已切换、内容已更新，意图不应残留到下次关闭）
             onAppear: () => {
               this.sheetDesired = false;
+            },
+            // 所有底部弹窗都禁用下滑关闭（下拉跟手时系统会在关闭/回弹间反复切换，
+            // 与状态刷新叠加会造成闪烁），仅右上角关闭按钮/返回键关闭；
+            // 会员弹窗另拦截点击遮罩（连续点入口时第二下会落在遮罩上）
+            onWillDismiss: (action: DismissSheetAction) => {
+              if (action.reason === DismissReason.SLIDE_DOWN) {
+                return;
+              }
+              if (this.activeSheet === 'member'
+                && action.reason === DismissReason.TOUCH_OUTSIDE) {
+                return;
+              }
+              action.dismiss();
             },
             // 沉浸光感：底部弹窗沉浸材质（弹窗类为系统支持区域）
             systemMaterial: this.immersiveMaterial,
@@ -1258,6 +1377,7 @@ struct GameDetail {
       setStatusBarTransparent(getContext(this));
       // 从 Game 页返回后：刷新存档状态（退出游戏会落盘 SRAM），
       // 并重新加载每游戏设置（游戏内面板修改的按键大小/摇杆方向/画面/帧率显示等同步到本页）
+      this.refreshMemberState(); // 购买会员返回后同步收费组状态
       if (this.romPath !== '') {
         this.refreshSaves();
         this.loadSettingsIntoState();

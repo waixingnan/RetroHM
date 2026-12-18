@@ -28,6 +28,11 @@ export struct MemberSheet {
   /** 购买/恢复成功：由宿主页刷新会员状态并关闭弹层 */
   @Event onPurchased: () => void = () => {
   };
+  /** 点击自绘关闭按钮（仅 showClose=true 时显示，宿主页隐藏系统标题栏时使用） */
+  @Event onClose: () => void = () => {
+  };
+  /** 是否显示右上角圆形关闭按钮（样式与系统 showClose 一致） */
+  @Param showClose: boolean = false;
   // 购买进行中标志（防止重复拉起收银台）
   @Local purchasing: boolean = false;
   // 恢复购买进行中标志
@@ -119,80 +124,100 @@ export struct MemberSheet {
   }
 
   build() {
-    Column({ space: 16 }) {
-      // 标题
-      Column({ space: 6 }) {
-        Text($r('app.string.membersheet_title'))
-          .fontSize(22)
-          .fontWeight(FontWeight.Bold)
-          .fontColor($r('app.color.text_primary'))
-        Text($r('app.string.membersheet_subtitle'))
-          .fontSize(14)
-          .fontColor($r('app.color.text_secondary'))
-      }
-      .width('100%')
-
-      // 权益说明卡片
-      Column({ space: 14 }) {
-        ForEach(this.benefits, (item: MemberBenefitItem) => {
-          Row({ space: 10 }) {
-            SymbolGlyph($r('sys.symbol.checkmark_circle_fill'))
-              .fontSize(22)
-              .fontColor([$r('app.color.accent_primary')])
-            Column({ space: 2 }) {
-              Text(item.title)
-                .fontSize(15)
-                .fontWeight(FontWeight.Medium)
-                .fontColor($r('app.color.text_primary'))
-              Text(item.desc)
-                .fontSize(13)
-                .fontColor($r('app.color.text_secondary'))
-            }
-            .alignItems(HorizontalAlign.Start)
-            .layoutWeight(1)
-          }
-          .width('100%')
-          .alignItems(VerticalAlign.Top)
-        }, (item: MemberBenefitItem, index: number) => `benefit_${index}`)
-      }
-      .width('100%')
-      .padding(16)
-      .borderRadius(16)
-      .backgroundColor($r('app.color.card_background'))
-      .alignItems(HorizontalAlign.Start)
-
-      // 价格
-      Text(MEMBER_PRICE_DISPLAY)
-        .fontSize(28)
-        .fontWeight(FontWeight.Bold)
-        .fontColor($r('app.color.accent_primary'))
-
-      // 立即解锁按钮
-      Button(this.purchasing ? $r('app.string.membersheet_purchasing')
-        : $r('app.string.membersheet_unlock_button', MEMBER_PRICE_DISPLAY), {
-        type: ButtonType.Capsule,
-      })
+    Stack({ alignContent: Alignment.TopEnd }) {
+      Column({ space: 16 }) {
+        // 标题（弹窗内居中显示；系统弹层左上角的标题栏已由宿主页关闭）
+        Column({ space: 6 }) {
+          Text($r('app.string.membersheet_title'))
+            .fontSize(22)
+            .fontWeight(FontWeight.Bold)
+            .fontColor($r('app.color.text_primary'))
+          Text($r('app.string.membersheet_subtitle'))
+            .fontSize(14)
+            .fontColor($r('app.color.text_secondary'))
+        }
         .width('100%')
-        .height(48)
-        .fontSize(16)
-        .fontWeight(FontWeight.Medium)
-        .backgroundColor($r('app.color.accent_primary'))
-        .enabled(!this.purchasing)
-        .onClick(() => {
-          this.startPurchase();
-        })
 
-      // 恢复购买入口（重装/换机找回）
-      Text(this.restoring ? $r('app.string.membersheet_restoring')
-        : $r('app.string.membersheet_restore_entry'))
-        .fontSize(13)
-        .fontColor($r('app.color.text_secondary'))
-        .onClick(() => {
-          this.startRestore();
+        // 权益说明卡片
+        Column({ space: 14 }) {
+          ForEach(this.benefits, (item: MemberBenefitItem) => {
+            Row({ space: 10 }) {
+              SymbolGlyph($r('sys.symbol.checkmark_circle_fill'))
+                .fontSize(22)
+                .fontColor([$r('app.color.accent_primary')])
+              Column({ space: 2 }) {
+                Text(item.title)
+                  .fontSize(15)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor($r('app.color.text_primary'))
+                Text(item.desc)
+                  .fontSize(13)
+                  .fontColor($r('app.color.text_secondary'))
+              }
+              .alignItems(HorizontalAlign.Start)
+              .layoutWeight(1)
+            }
+            .width('100%')
+            .alignItems(VerticalAlign.Top)
+          }, (item: MemberBenefitItem, index: number) => `benefit_${index}`)
+        }
+        .width('100%')
+        .padding(16)
+        .borderRadius(16)
+        .backgroundColor($r('app.color.card_background'))
+        .alignItems(HorizontalAlign.Start)
+
+        // 价格
+        Text(MEMBER_PRICE_DISPLAY)
+          .fontSize(28)
+          .fontWeight(FontWeight.Bold)
+          .fontColor($r('app.color.accent_primary'))
+
+        // 立即解锁按钮
+        Button(this.purchasing ? $r('app.string.membersheet_purchasing')
+          : $r('app.string.membersheet_unlock_button', MEMBER_PRICE_DISPLAY), {
+          type: ButtonType.Capsule,
         })
+          .width('100%')
+          .height(48)
+          .fontSize(16)
+          .fontWeight(FontWeight.Medium)
+          .backgroundColor($r('app.color.accent_primary'))
+          .enabled(!this.purchasing)
+          .onClick(() => {
+            this.startPurchase();
+          })
+
+        // 恢复购买入口（重装/换机找回）
+        Text(this.restoring ? $r('app.string.membersheet_restoring')
+          : $r('app.string.membersheet_restore_entry'))
+          .fontSize(13)
+          .fontColor($r('app.color.text_secondary'))
+          .onClick(() => {
+            this.startRestore();
+          })
+      }
+      .width('100%')
+      .padding({ left: 24, right: 24, top: 8, bottom: 32 })
+      .alignItems(HorizontalAlign.Center)
+
+      // 右上角关闭按钮（宿主页隐藏系统标题栏时使用；样式与系统 showClose 一致：圆形浅灰底 + xmark）
+      if (this.showClose) {
+        Button() {
+          SymbolGlyph($r('sys.symbol.xmark'))
+            .fontSize(20)
+            .fontColor([$r('app.color.text_primary')])
+        }
+        .width(40)
+        .height(40)
+        .type(ButtonType.Circle)
+        .backgroundColor('#0D000000')
+        .margin({ top: 12, right: 16 })
+        .onClick(() => {
+          this.onClose();
+        })
+      }
     }
     .width('100%')
-    .padding({ left: 24, right: 24, top: 8, bottom: 32 })
-    .alignItems(HorizontalAlign.Center)
   }
 }

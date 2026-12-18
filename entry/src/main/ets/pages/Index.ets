@@ -35,9 +35,9 @@ import { RomEntry, isSupportedRom, loadCustomDisplayNames, loadCustomRomAliases,
 import { deleteRomWithSaves, extensionOf } from '../common/GameUtil';
 import { loadFavoriteNames, saveFavoriteNames, isFavorite } from '../common/FavoriteUtil';
 import {
-  FREE_IMPORT_LIMIT,
   MEMBERSHIP_DISABLED,
-  isDevUnlocked,
+  MemberFeature,
+  isMemberFeatureLocked,
   loadLocalMembership,
   restoreMembership,
   saveLocalMembership,
@@ -61,11 +61,9 @@ interface PrivacyEventRaw {
   appIndex?: number; // 分身索引
 }
 
-/** ZipImportOutcome —— zip 导入结果（配额与失败统计） */
+/** ZipImportOutcome —— zip 导入结果（数量与失败统计） */
 interface ZipImportOutcome {
   imported: number;   // 成功写入沙箱的 ROM 数量（含同名覆盖）
-  newImports: number; // 其中新增（非覆盖）的数量，用于扣减免费名额
-  skipped: number;    // 因名额不足未导入的数量
   failed: boolean;    // 压缩包无法解压，或包内没有受支持的 ROM
 }
 
@@ -354,11 +352,10 @@ struct Index {
    * 解压 zip 并导入其中的 ROM。
    * 流程：选中文件 → 拷贝到沙箱临时目录 → zlib 解压 → 递归扫描 ROM →
    * 逐个拷入 roms 目录（同名覆盖）→ 清理临时目录。
-   * quota 为本次剩余可导入名额；zip 内文件超出时计入 skipped。
    */
-  private async importZipIntoLibrary(uri: string, quota: number,
+  private async importZipIntoLibrary(uri: string,
     onProgress: (innerPercent: number, label: string) => void): Promise<ZipImportOutcome> {
-    const outcome: ZipImportOutcome = { imported: 0, newImports: 0, skipped: 0, failed: false };
+    const outcome: ZipImportOutcome = { imported: 0, failed: false };
     const tmpRoot = `${getContext(this).filesDir}/import_tmp`;
     const workDir = `${tmpRoot}/${Date.now()}`;
     try {
@@ -400,7 +397,6 @@ struct Index {
       }
       // 逐个导入阶段：46% - 99%，按包内 ROM 数量推进
       const total = romPaths.length;
-      let remaining = quota;
       for (let i = 0; i < total; i++) {
         if (this.importCancelled) {
           break;
@@ -411,18 +407,8 @@ struct Index {
           continue;
         }
         onProgress(46 + Math.floor(53 * i / total), romName);
-        if (remaining <= 0) {
-          outcome.skipped++;
-          continue;
-        }
-        // 同名 ROM 覆盖已有文件时不占用新名额
-        const overwrite = fs.accessSync(`${this.romsDir()}/${romName}`);
         if (await this.copyUriToPath(romPath, `${this.romsDir()}/${romName}`)) {
           outcome.imported++;
-          if (!overwrite) {
-            outcome.newImports++;
-            remaining--;
-          }
         }
       }
       onProgress(100, '');
@@ -470,13 +456,10 @@ struct Index {
     });
   }
 
-  /** 会员导入限制是否生效（终身会员或 24 小时开发者临时解锁期内不限制） */
-  private memberLimited(): boolean {
-    // 【会员收费已屏蔽】不限制导入数量
-    if (MEMBERSHIP_DISABLED) {
-      return false;
-    }
-    return !this.isMember && !isDevUnlocked(getContext(this).filesDir);
+  /** 会员收费组是否限制当前用户（统一走 MemberUtil 判断：终身会员或临时解锁期内不限制）
+   *  当前收费组：GBA 游戏运行、第 4 个及以后的存档槽；导入数量不再限制 */
+  private memberFeatureLocked(): boolean {
+    return isMemberFeatureLocked(getContext(this).filesDir, MemberFeature.GBA_PLAY);
   }
 
   /** 打开导入进度弹窗（模态；禁止点击遮罩与返回键关闭，仅「取消」按钮可退出） */
@@ -523,34 +506,20 @@ struct Index {
 
   /** 文件导入：用户自由选择任意文件（可多选），zip 自动解压提取，不支持弹窗提示 */
   private async importRomByFile(): Promise<void> {
-    // 会员限制生效时最多导入 FREE_IMPORT_LIMIT 个游戏，超出时引导购买会员
-    if (this.memberLimited() && this.romList.length >= FREE_IMPORT_LIMIT) {
-      this.showMemberSheet = true;
-      return;
-    }
     if (this.importing) {
       return;
     }
     this.importing = true;
     try {
       const docPicker = new picker.DocumentViewPicker();
-      // 不做后缀过滤：显示全部文件，由应用判断扩展名是否支持
-      // 限制生效时一次最多只能选剩余免费名额（zip 内部超量另行拦截）；否则不限制
-      const maxSelect = this.memberLimited()
-        ? Math.max(1, FREE_IMPORT_LIMIT - this.romList.length)
-        : 50;
-      const uris: string[] = await docPicker.select({ maxSelectNumber: maxSelect });
+      // 不做后缀过滤：显示全部文件，由应用判断扩展名是否支持；一次最多选择 50 个
+      const uris: string[] = await docPicker.select({ maxSelectNumber: 50 });
       if (uris.length === 0) {
         return; // 用户取消选择
       }
       const unsupported: string[] = [];
       const zipFailed: string[] = [];
-      const limitReached: string[] = []; // 因免费名额用尽而未导入的文件
       let imported = 0;
-      // 限制生效时本次剩余可导入名额（否则不限制）
-      let quota = this.memberLimited()
-        ? Math.max(0, FREE_IMPORT_LIMIT - this.romList.length)
-        : Number.MAX_SAFE_INTEGER;
       // 弹出导入进度弹窗（异步分块拷贝期间 UI 可刷新，遮罩防误操作）
       this.importProgress = 0;
       this.importProgressName = '';
@@ -578,7 +547,7 @@ struct Index {
         if (ext === 'zip') {
           // 压缩包：解压后逐个导入其中的 ROM，失败记入 zipFailed。
           // 内部进度（0-100）映射到本文件在总进度中的区间。
-          const zipResult = await this.importZipIntoLibrary(uri, quota,
+          const zipResult = await this.importZipIntoLibrary(uri,
             (innerPercent: number, label: string): void => {
               this.importProgress = Math.min(100, Math.ceil(fileStart + fileSpan * innerPercent / 100));
               if (label !== '') {
@@ -586,20 +555,13 @@ struct Index {
               }
             });
           imported += zipResult.imported;
-          quota -= zipResult.newImports;
           if (zipResult.failed) {
             zipFailed.push(fileName);
           }
-          if (zipResult.skipped > 0) {
-            limitReached.push(fileName); // 包内 ROM 超出剩余名额
-          }
         } else if (!isSupportedRom(fileName)) {
           unsupported.push(fileName);
-        } else if (quota <= 0) {
-          limitReached.push(fileName); // 免费名额已用完
         } else {
-          // 同名覆盖已有 ROM 时不占用新名额；大文件按字节推进进度
-          const overwrite = fs.accessSync(`${this.romsDir()}/${fileName}`);
+          // 大文件按字节推进进度
           const copiedOk = await this.copyUriToPathWithProgress(uri,
             `${this.romsDir()}/${fileName}`,
             (copied: number, total: number): void => {
@@ -608,9 +570,6 @@ struct Index {
             });
           if (copiedOk) {
             imported++;
-            if (!overwrite) {
-              quota--;
-            }
           }
         }
         processed++;
@@ -619,19 +578,6 @@ struct Index {
       await this.closeImportProgressDialog(); // 关闭进度弹窗后再展示导入结果
       if (imported > 0) {
         this.getUIContext().getPromptAction().showToast({ message: $r('app.string.index_imported_count', imported) });
-      }
-      if (limitReached.length > 0) {
-        // 免费名额用尽：说明未导入的文件并引导升级会员
-        this.getUIContext().showAlertDialog({
-          title: $r('app.string.index_free_limit_title'),
-          message: $r('app.string.index_free_limit_message', FREE_IMPORT_LIMIT, limitReached.length),
-          confirm: {
-            value: $r('app.string.index_got_it'),
-            action: () => {
-              this.showMemberSheet = true;
-            },
-          },
-        });
       }
       if (unsupported.length > 0 || zipFailed.length > 0) {
         this.showUnsupportedDialog(unsupported, zipFailed);
@@ -646,8 +592,21 @@ struct Index {
     }
   }
 
-  /** 点击 ROM：跳转 GameDetail 详情页（存档/设置/信息/开始游戏） */
+  /** 打开会员购买弹窗（已打开时不重复触发） */
+  private openMemberSheet(): void {
+    if (this.showMemberSheet) {
+      return;
+    }
+    this.showMemberSheet = true;
+  }
+
+  /** 点击 ROM：跳转 GameDetail 详情页（存档/设置/信息/开始游戏）。
+   *  会员收费组：非会员点击 GBA 游戏卡片直接弹出解锁会员弹窗，不进入详情页 */
   private openRom(rom: RomEntry): void {
+    if (rom.coreId === 'mgba' && this.memberFeatureLocked()) {
+      this.openMemberSheet();
+      return;
+    }
     const detailParam: GameDetailParam = {
       romPath: rom.path,
       romName: rom.name,
@@ -1036,12 +995,27 @@ struct Index {
           this.applyTabBarStyle();
         }
       })
-      .bindSheet(this.showMemberSheet!!, this.memberSheetBuilder(), {
-        detents: [SheetSize.MEDIUM, SheetSize.LARGE],
-        dragBar: true,
+      // 单向绑定：下滑关闭跟手期间系统不会回写状态，父页面零重渲染（双向绑定会
+      // 随跟手反复回写 true/false，导致弹窗内容重建，表现为「出现又关闭」）。
+      // 关闭流程结束后由 onDisappear 一次性复位，此时弹窗已不可见，不会播第二次关闭动画。
+      // 只保留一档高度：多档时下拉会先吸附到较低档（内容重排）再关闭，视觉上也是闪烁。
+      .bindSheet(this.showMemberSheet, this.memberSheetBuilder(), {
+        detents: [SheetSize.FIT_CONTENT],
+        dragBar: false, // 不显示顶部拖动条（一杠）
         showClose: true,
         backgroundColor: $r('app.color.page_background'),
-        onWillDisappear: () => {
+        onWillDismiss: (action: DismissSheetAction) => {
+          // 会员弹窗不允许下滑关闭：下拉跟手过程中系统会在「关闭/回弹」之间反复切换，
+          // 与状态刷新叠加会造成弹窗闪烁。仅保留右上 ✕、返回键关闭。
+          // 点击遮罩同样不关闭：连续点卡片时第二下会落在刚出现的遮罩上。
+          if (action.reason === DismissReason.TOUCH_OUTSIDE
+            || action.reason === DismissReason.SLIDE_DOWN) {
+            return;
+          }
+          action.dismiss();
+        },
+        onDisappear: () => {
+          // 关闭流程彻底结束后才复位，避免关闭动画期间状态变化打断/重播动画
           this.showMemberSheet = false;
         },
       })

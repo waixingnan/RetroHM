@@ -19,17 +19,39 @@ import { appendPayLog } from './PayLogUtil';
 export const MEMBER_PRODUCT_ID: string = 'retrohm_lifetime_member';
 /** 购买页展示的价格（与 AppGallery Connect 配置的商品价格保持一致） */
 export const MEMBER_PRICE_DISPLAY: string = '¥9.90';
-/** 非会员可导入的 ROM 数量上限 */
-export const FREE_IMPORT_LIMIT: number = 3;
 
 /**
- * 【会员收费已屏蔽】true：关闭全部会员限制与购买/恢复入口——
- *   - 导入不再受 FREE_IMPORT_LIMIT 限制；
- *   - 首页不再弹出会员购买弹窗；
+ * 【会员收费总开关】true：关闭全部会员限制与购买/恢复入口——
+ *   - 所有会员功能放开（导入数量始终不限制）；
+ *   - 首页/详情页不再弹出会员购买弹窗；
  *   - 购买/恢复流程直接返回，不拉起 IAP 收银台。
- * 如需恢复收费功能，改回 false 即可（相关调用点均保留）。
+ * 如需关闭收费，改回 true 即可（相关调用点均保留）。
  */
-export const MEMBERSHIP_DISABLED: boolean = true;
+export const MEMBERSHIP_DISABLED: boolean = false;
+
+/**
+ * MemberFeature —— 会员收费功能组。
+ * 后续需要「非会员不可用」的功能，统一在这里登记一个枚举，并在调用点用
+ * isMemberFeatureLocked() 判断后引导购买，避免散落各处各写一套判断。
+ */
+export enum MemberFeature {
+  /** GBA 游戏运行：可导入，非会员点击开始游戏时提示解锁 */
+  GBA_PLAY = 0,
+  /** 额外存档槽：非会员只能使用前 FREE_SLOT_COUNT 个槽位 */
+  EXTRA_SLOTS = 1,
+}
+
+/** 非会员可使用的存档槽位数量（槽 1 ~ 槽 3 免费，之后需要会员） */
+export const FREE_SLOT_COUNT: number = 3;
+
+/** 会员功能是否被限制（开关关闭、已购买会员或处于临时解锁期时返回 false） */
+export function isMemberFeatureLocked(filesDir: string, feature: MemberFeature): boolean {
+  if (MEMBERSHIP_DISABLED) {
+    return false;
+  }
+  // 当前收费组内所有功能规则一致：终身会员或临时解锁期全部放开
+  return !(loadLocalMembership(filesDir) || isDevUnlocked(filesDir));
+}
 
 /** MembershipRecord —— 本地会员记录（membership.json） */
 interface MembershipRecord {
