@@ -116,6 +116,9 @@ void VideoRenderer::UpdateSurfaceSize(uint64_t surfaceWidth, uint64_t surfaceHei
     }
     surfaceW_.store(static_cast<uint32_t>(surfaceWidth), std::memory_order_relaxed);
     surfaceH_.store(static_cast<uint32_t>(surfaceHeight), std::memory_order_relaxed);
+    // 同步给 GPU 渲染器：横竖屏切换时 XComponent 尺寸变化不会重建窗口，
+    // 只走这里；漏掉会导致 GL 仍按旧尺寸计算 viewport，画面绘制到屏幕外
+    gl_.UpdateSurfaceSize(surfaceWidth, surfaceHeight);
     OH_LOG_INFO(LOG_APP, "surface size %{public}llu x %{public}llu",
         static_cast<unsigned long long>(surfaceWidth), static_cast<unsigned long long>(surfaceHeight));
 }
