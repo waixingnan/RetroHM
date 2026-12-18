@@ -241,25 +241,23 @@ struct PadLayoutPage {
     this.padYDy = o.padYDy;
   }
 
-  /** 开始/选择胶囊中心 y（真实屏幕坐标）：竖屏位于画面区下方；
+  /** 开始/选择胶囊中心 y（真实屏幕坐标）：竖屏位于画面区下方同一水平线；
    *  横屏位于帧率显示底边与方向键组顶边之间的中点 */
   private startSelectY(isStart: boolean): number {
     if (this.isPortraitPreview()) {
-      return this.layerTopY() + this.padCenterY() + (isStart ? -20 : 20); // 15+5：边缘间距 10vp
+      return this.layerTopY() + this.padCenterY();
     }
     const dirTop = this.layerTopY() + 5; // 方向键组顶部（与 Game.ets 保持一致）
     const frameBottom = 53; // 顶栏帧率胶囊底边（与 Game.ets 一致）
     return (dirTop + frameBottom) * 0.5;
   }
 
-  /** 开始/选择中心 x（真实屏幕坐标）：竖屏居中；
-   *  横屏并排于方向键中心两侧，两个胶囊之间留 20vp 间距 */
+  /** 开始/选择中心 x（真实屏幕坐标）：竖屏居中并排；横屏并排于方向键中心两侧，
+   *  两个胶囊之间留 10vp 间距 */
   private startSelectX(isStart: boolean): number {
-    if (this.isPortraitPreview()) {
-      return this.realW * 0.5;
-    }
     const offset = 28 + 5; // 半宽 28 + 半间距 5（边缘间距 10vp，与 Game.ets 一致）
-    return this.dirBaseX() + (isStart ? -offset : offset);
+    const centerX = this.isPortraitPreview() ? this.realW * 0.5 : this.dirBaseX();
+    return centerX + (isStart ? -offset : offset);
   }
 
   /** 计算某按键元素的编辑几何（真实屏幕坐标；group: 0=方向键 1=开始 2=选择 3=A 4=B 5=X 6=Y） */

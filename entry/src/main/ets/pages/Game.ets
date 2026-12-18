@@ -729,22 +729,23 @@ struct Game {
     return this.isPortrait() ? -35 * this.padScale - 12 : 85 * this.padScale;
   }
 
-  /** 开始/选择横屏时的层内 y（vp）：帧率显示底部与方向键组顶部之间的中点 */
+  /** 开始/选择中心 y（层内坐标）：竖屏在画面区下方（层顶上方）；横屏取帧率与方向键的中间 */
   private startSelectY(): number {
+    if (this.isPortrait()) {
+      return this.padCenterY();
+    }
     const layerTop = this.screenH - 18 - 170 * this.padScale;
     const dirTop = layerTop + 5 * this.padScale; // 方向键组顶部（中心 85·s，半径 80·s）
     const frameBottom = 53; // 顶栏帧率胶囊底边（内容坐标，vp；实测顶栏高度）
     return (dirTop + frameBottom) * 0.5 - layerTop;
   }
 
-  /** 开始/选择中心 x（vp）：竖屏屏幕居中；
-   *  横屏并排于方向键中心两侧，两个胶囊之间留 20vp 间距 */
+  /** 开始/选择中心 x（vp）：竖屏屏幕居中并排；横屏并排于方向键中心两侧；
+   *  两个胶囊之间留 10vp 间距 */
   private startSelectX(isStart: boolean): number {
-    if (this.isPortrait()) {
-      return 0.5 * this.screenW;
-    }
     const offset = 28 * this.padScale + 5; // 半宽 28·s + 半间距 5（边缘间距 10vp）
-    return this.dirBaseX() + (isStart ? -offset : offset);
+    const centerX = this.isPortrait() ? 0.5 * this.screenW : this.dirBaseX();
+    return centerX + (isStart ? -offset : offset);
   }
 
   /** 计算某按键元素的编辑几何（group: 0=方向键 1=开始 2=选择 3=A 4=B 5=X 6=Y）：
@@ -768,29 +769,21 @@ struct Game {
         ox = this.padDirDx;
         oy = this.padDirDy;
         break;
-      case 1: // 开始（竖屏：中点上方；横屏：方向键组正上方并排）
+      case 1: // 开始（竖屏：画面下方居中并排；横屏：方向键上方并排）
         halfW = 28 * s;
         halfH = 15 * s;
         ox = this.padStartDx;
         oy = this.padStartDy;
-        if (this.isPortrait()) {
-          baseY = this.screenH - 18 - 170 * s + this.padCenterY() - (15 * s + 5);
-        } else {
-          baseX = this.startSelectX(true);
-          baseY = this.screenH - 18 - 170 * s + this.startSelectY();
-        }
+        baseX = this.startSelectX(true);
+        baseY = this.screenH - 18 - 170 * s + this.startSelectY();
         break;
-      case 2: // 选择（竖屏：中点下方；横屏：方向键组正上方并排）
+      case 2: // 选择（与开始同一水平线并排）
         halfW = 28 * s;
         halfH = 15 * s;
         ox = this.padSelectDx;
         oy = this.padSelectDy;
-        if (this.isPortrait()) {
-          baseY = this.screenH - 18 - 170 * s + this.padCenterY() + (15 * s + 5);
-        } else {
-          baseX = this.startSelectX(false);
-          baseY = this.screenH - 18 - 170 * s + this.startSelectY();
-        }
+        baseX = this.startSelectX(false);
+        baseY = this.screenH - 18 - 170 * s + this.startSelectY();
         break;
       case 3: // A（菱形右侧）
         baseX = this.abxyBaseX() + d;
@@ -1439,7 +1432,7 @@ struct Game {
       .scale({ x: this.padStartPressed ? 0.88 : 1, y: this.padStartPressed ? 0.88 : 1 })
       .animation({ duration: 80, curve: Curve.FastOutSlowIn })
       .position({ x: this.startSelectX(true),
-        y: this.isPortrait() ? this.padCenterY() - (15 * this.padScale + 5) : this.startSelectY() })
+        y: this.startSelectY() })
       .markAnchor({ x: 28 * this.padScale, y: 15 * this.padScale })
       .translate({ x: this.padStartDx, y: this.padStartDy })
       .zIndex(this.isEditTop(1) ? 100 : 1)
@@ -1471,7 +1464,7 @@ struct Game {
       .scale({ x: this.padSelectPressed ? 0.88 : 1, y: this.padSelectPressed ? 0.88 : 1 })
       .animation({ duration: 80, curve: Curve.FastOutSlowIn })
       .position({ x: this.startSelectX(false),
-        y: this.isPortrait() ? this.padCenterY() + (15 * this.padScale + 5) : this.startSelectY() })
+        y: this.startSelectY() })
       .markAnchor({ x: 28 * this.padScale, y: 15 * this.padScale })
       .translate({ x: this.padSelectDx, y: this.padSelectDy })
       .zIndex(this.isEditTop(2) ? 100 : 1)
@@ -2129,17 +2122,6 @@ struct Game {
       // ---------- 第一层（最顶）：虚拟手柄（公共层：各按键同一显示层级） ----------
       if (this.showPad) {
         Column() {
-          if (this.editMode) {
-            Text(this.groupEditDrag
-              ? $r('app.string.game_edit_hint_group_full')
-              : $r('app.string.game_edit_hint_single_full'))
-              .fontSize(11)
-              .fontColor(Color.White)
-              .padding({ left: 12, right: 12, top: 4, bottom: 4 })
-              .borderRadius(10)
-              .backgroundColor('rgba(0,0,0,0.55)')
-              .margin({ bottom: 8 })
-          }
           this.padLayer()
         }
         .width('100%')
