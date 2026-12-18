@@ -1634,12 +1634,13 @@ struct Game {
               .padding({ left: 6, right: 6 })
               .borderRadius(18)
               .backgroundColor(this.adjustKind === 1 ? Color.White : Color.Transparent) // 总长背景
+              // 百分比实时显示：拖动中面板背景透明，改用白色保证在游戏画面上可读
               Text(`${Math.round(this.screenScale * 100)}%`)
                 .fontSize(12)
-                .fontColor($r('app.color.text_secondary'))
+                .fontWeight(this.adjustKind === 1 ? FontWeight.Bold : FontWeight.Normal)
+                .fontColor(this.adjustKind === 1 ? Color.White : $r('app.color.text_secondary'))
                 .width(44)
                 .textAlign(TextAlign.End)
-                .visibility(this.adjustKind === 1 ? Visibility.Hidden : Visibility.Visible)
             }
             .width('100%')
             .margin({ top: 8 })
