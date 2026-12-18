@@ -862,29 +862,6 @@ struct GameDetail {
         .padding({ top: 13, bottom: 13 })
         .border({ width: { bottom: 0.5 }, color: $r('app.color.divider_color') })
 
-        // 帧率显示（单游戏关闭，不影响其它游戏与全局开关）
-        Row() {
-          Column({ space: 2 }) {
-            Text($r('app.string.detail_fps'))
-              .fontSize(14)
-              .fontColor($r('app.color.text_primary'))
-            Text($r('app.string.detail_fps_hint'))
-              .fontSize(12)
-              .fontColor($r('app.color.text_secondary'))
-          }
-          .alignItems(HorizontalAlign.Start)
-          .layoutWeight(1)
-
-          Toggle({ type: ToggleType.Switch, isOn: this.showFps })
-            .onChange((value: boolean) => {
-              this.showFps = value;
-              this.persistSettings();
-            })
-        }
-        .width('100%')
-        .padding({ top: 13, bottom: 13 })
-        .border({ width: { bottom: 0.5 }, color: $r('app.color.divider_color') })
-
         // 按键位置互换
         Row() {
           Column({ space: 2 }) {
@@ -902,68 +879,6 @@ struct GameDetail {
             .onChange((value: boolean) => {
               this.swapPad = value;
               this.persistSettings();
-            })
-        }
-        .width('100%')
-        .padding({ top: 13, bottom: 13 })
-        .border({ width: { bottom: 0.5 }, color: $r('app.color.divider_color') })
-
-        // 按键大小
-        Row() {
-          Column({ space: 2 }) {
-            Text($r('app.string.detail_pad_size'))
-              .fontSize(14)
-              .fontColor($r('app.color.text_primary'))
-            Text(`${Math.round(this.padScale * 100)}%`)
-              .fontSize(12)
-              .fontColor($r('app.color.text_secondary'))
-          }
-          .alignItems(HorizontalAlign.Start)
-          .width(72)
-
-          Slider({
-            value: this.padScale,
-            min: 0.7,
-            max: 1.4,
-            step: 0.05
-          })
-            .layoutWeight(1)
-            .onChange((value: number, mode: SliderChangeMode) => {
-              this.padScale = value;
-              if (mode === SliderChangeMode.End) {
-                this.persistSettings();
-              }
-            })
-        }
-        .width('100%')
-        .padding({ top: 13, bottom: 13 })
-        .border({ width: { bottom: 0.5 }, color: $r('app.color.divider_color') })
-
-        // 按键透明度
-        Row() {
-          Column({ space: 2 }) {
-            Text($r('app.string.detail_pad_opacity'))
-              .fontSize(14)
-              .fontColor($r('app.color.text_primary'))
-            Text(`${Math.round(this.padOpacity * 100)}%`)
-              .fontSize(12)
-              .fontColor($r('app.color.text_secondary'))
-          }
-          .alignItems(HorizontalAlign.Start)
-          .width(72)
-
-          Slider({
-            value: this.padOpacity,
-            min: 0.15,
-            max: 1.0,
-            step: 0.05
-          })
-            .layoutWeight(1)
-            .onChange((value: number, mode: SliderChangeMode) => {
-              this.padOpacity = value;
-              if (mode === SliderChangeMode.End) {
-                this.persistSettings();
-              }
             })
         }
         .width('100%')
