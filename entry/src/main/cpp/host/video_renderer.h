@@ -46,6 +46,10 @@ public:
     // intensity 滤镜强度（越界夹紧 0.05-1.0）
     void SetScreenFilter(int filterId, double intensity);
 
+    // 设置纹理过滤（ArkTS setTextureFilter 转发）：true 双线性平滑 / false 最近邻。
+    // 仅影响 GPU 路径（CPU 路径为自写最近邻采样，无线性插值能力）。
+    void SetTextureFilter(bool linear);
+
     // 解除窗口引用（OnSurfaceDestroyed 时调用；窗口归 XComponent 所有，不销毁）
     void DestroyWindow();
 

@@ -2,7 +2,7 @@
  * common/AppSettingsUtil.ets —— 应用级设置
  * 职责：跨游戏的全局设置持久化为 JSON（files/app_settings.json）。
  * 当前含：按键震动反馈（总开关 + 档位 high/mid/low）、主题模式（auto/dark/light）、
- * 画面滤镜（off/scanline/crt/dotmatrix + 强度 0.1-1.0）。
+ * 画面参数（画面滤镜 0-3 + 强度 0.05-1.0、纹理过滤 nearest/linear）。
  */
 
 import { fileIo as fs } from '@kit.CoreFileKit';
@@ -22,6 +22,9 @@ export interface AppSettingsData {
   padOffsetsLandscape: PadOffsets; // 全局按键布局：横屏方向各按键位置偏移（全部游戏生效）
   padOffsetsPortrait: PadOffsets; // 全局按键布局：竖屏方向各按键位置偏移（全部游戏生效）
   language: string; // 应用语言偏好：'system' 跟随系统 | 'zh-Hans' 简体中文 | 'zh-Hant' 繁体中文 | 'en' 英文（默认跟随系统）
+  screenFilter: number; // 画面滤镜：0 关闭 | 1 扫描线 | 2 CRT | 3 点阵（全局，进入游戏时下发）
+  filterIntensity: number; // 画面滤镜强度：0.05-1.0（数值越大扫描线/荫罩越深）
+  textureFilter: string; // 纹理过滤：'nearest' 最近邻（像素风） | 'linear' 双线性平滑
 }
 
 /** 默认应用设置 */
@@ -37,6 +40,9 @@ export function defaultAppSettings(): AppSettingsData {
     padOffsetsLandscape: defaultPadOffsets(),
     padOffsetsPortrait: defaultPadOffsets(),
     language: 'system',
+    screenFilter: 0,
+    filterIntensity: 0.5,
+    textureFilter: 'nearest',
   };
 }
 
@@ -81,6 +87,18 @@ export function loadAppSettings(filesDir: string): AppSettingsData {
     // 应用语言偏好（system / zh-Hans / zh-Hant / en；非法值回落默认）
     if (raw.language === 'system' || raw.language === 'zh-Hans' || raw.language === 'zh-Hant' || raw.language === 'en') {
       result.language = raw.language;
+    }
+    // 画面滤镜（0-3）与强度（0.05-1.0）：非法值回落默认
+    if (typeof raw.screenFilter === 'number' && Number.isInteger(raw.screenFilter)
+      && raw.screenFilter >= 0 && raw.screenFilter <= 3) {
+      result.screenFilter = raw.screenFilter;
+    }
+    if (typeof raw.filterIntensity === 'number' && raw.filterIntensity >= 0.05
+      && raw.filterIntensity <= 1.0) {
+      result.filterIntensity = raw.filterIntensity;
+    }
+    if (raw.textureFilter === 'nearest' || raw.textureFilter === 'linear') {
+      result.textureFilter = raw.textureFilter;
     }
   } catch (error) {
     // 解析失败时使用默认设置

@@ -34,6 +34,9 @@ void main() {
 
 // 片元着色器：比例适配由视口完成，这里只负责采样与滤镜。
 // 滤镜按目标像素（gl_FragCoord）计算扫描线/荫罩，与 CPU 版的按目标行暗化一致。
+// 三个滤镜都用原始乘性暗化，再按各自的平均衰减量反向提亮（gain），
+// 使开关滤镜时整体亮度基本一致；亮部会被帧缓冲削顶，这是 8bit 输出下保持
+// 平均亮度的代价（与 RetroArch 同类做法）。
 const char* kFragmentShader = R"(
 precision mediump float;
 varying vec2 vTex;
@@ -51,18 +54,23 @@ void main() {
         gl_FragColor = vec4(rgb, 1.0);
         return;
     }
+    float gain = 1.0;
     if (uFilter == 1) {
+        // 扫描线：隔行暗化，隔行覆盖率 0.5，按此反向提亮
+        gain = 1.0 / (1.0 - 0.5 * uIntensity);
         float row = floor(gl_FragCoord.y);
         if (mod(row, 2.0) < 1.0) {
             rgb *= (1.0 - uIntensity);
         }
     } else if (uFilter == 2) {
+        // CRT：隔行暗化 + RGB 荫罩。平均行因子 1-0.4i，荫罩平均 (1+2(1-0.5i))/3 = 1-i/3
+        float dim = 1.0 - uIntensity * 0.5;
+        gain = 1.0 / ((1.0 - 0.4 * uIntensity) * (1.0 - uIntensity / 3.0));
         float row = floor(gl_FragCoord.y);
         if (mod(row, 2.0) < 1.0) {
             rgb *= (1.0 - uIntensity * 0.8);
         }
         float col = mod(floor(gl_FragCoord.x), 3.0);
-        float dim = 1.0 - uIntensity * 0.5;
         if (col < 1.0) {
             rgb *= vec3(1.0, dim, dim);
         } else if (col < 2.0) {
@@ -71,6 +79,9 @@ void main() {
             rgb *= vec3(dim, dim, 1.0);
         }
     } else {
+        // 点阵：源像素边界处压暗成网格线（线宽约 0.16 源像素）。
+        // 覆盖率按 0.26 估计（含 smoothstep 过渡带）：高光削顶会吃掉一部分增益
+        gain = 1.0 / (1.0 - 0.26 * uIntensity);
         vec2 span = uTexRect.zw - uTexRect.xy;
         vec2 sp = (vTex - uTexRect.xy) / span * uSrcSize;
         vec2 f = fract(sp);
@@ -78,7 +89,7 @@ void main() {
         float line = smoothstep(0.0, 0.08, edge);
         rgb *= mix(1.0 - uIntensity, 1.0, line);
     }
-    gl_FragColor = vec4(rgb, 1.0);
+    gl_FragColor = vec4(rgb * gain, 1.0);
 }
 )";
 
@@ -192,6 +203,12 @@ void GlVideoRenderer::SetScreenFilter(int filterId, double intensity)
 {
     filterId_.store(filterId, std::memory_order_relaxed);
     filterIntensity_.store(intensity, std::memory_order_relaxed);
+}
+
+void GlVideoRenderer::SetTextureFilter(bool linear)
+{
+    // 仅记录目标值：GL 调用必须在渲染线程（context 所属线程）的下一帧执行
+    textureFilter_.store(linear ? 1 : 0, std::memory_order_relaxed);
 }
 
 void GlVideoRenderer::DestroyWindow()
@@ -379,11 +396,13 @@ bool GlVideoRenderer::EnsureProgram()
 
     glGenTextures(1, &texture_);
     glBindTexture(GL_TEXTURE_2D, texture_);
-    // 像素风：最近邻采样 + 边缘夹紧（NPOT 纹理在 GLES2 下只能用这两种参数）
+    // 像素风默认最近邻 + 边缘夹紧（NPOT 纹理在 GLES2 下只能用这两种参数）；
+    // appliedTexFilter_ 置 -1，首帧按 textureFilter_ 目标值刷新一次
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    appliedTexFilter_ = -1;
 
     glGenBuffers(1, &vbo_);
     glDisable(GL_DEPTH_TEST);
@@ -409,6 +428,14 @@ void GlVideoRenderer::UploadAndDraw(const void* data, unsigned width, unsigned h
         pixels = upload_.data();
     }
     glBindTexture(GL_TEXTURE_2D, texture_);
+    // 纹理过滤切换（设置页写入原子量）：仅在目标值变化时下发一次，避免每帧重复设置
+    const int wantTexFilter = textureFilter_.load(std::memory_order_relaxed);
+    if (wantTexFilter != appliedTexFilter_) {
+        const GLint filterMode = wantTexFilter == 1 ? GL_LINEAR : GL_NEAREST;
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filterMode);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filterMode);
+        appliedTexFilter_ = wantTexFilter;
+    }
     if (width != texW_ || height != texH_) {
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, static_cast<GLsizei>(width),
             static_cast<GLsizei>(height), 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);

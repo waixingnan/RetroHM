@@ -356,6 +356,14 @@ void EmuHost::SetScreenFilter(int filterId, double intensity)
     }
 }
 
+void EmuHost::SetTextureFilter(bool linear)
+{
+    // 转发给视频渲染器（原子量写入，渲染线程下一帧落地）
+    if (video_ != nullptr) {
+        video_->SetTextureFilter(linear);
+    }
+}
+
 void EmuHost::RunLoop()
 {
     // 帧时序策略：以核心声明的 fps 做时间驱动，音频缓冲水位只做慢速漂移校正。

@@ -441,6 +441,10 @@ struct Game {
 
   /** 帧率显示总开关（来自应用设置；全局关闭时全部游戏不显示） */
   private appShowFps: boolean = true;
+  /** 画面参数（来自应用设置「画面」区，启动时一次性下发原生层） */
+  private pictureTexture: string = 'nearest';
+  private pictureFilter: number = 0;
+  private pictureIntensity: number = 0.5;
   /** 帧率显示单游戏开关（来自每游戏设置；关闭仅影响本游戏，不影响其它游戏与全局） */
   @Local gameShowFps: boolean = true;
   /** 顶栏帧率文案（红色显示；轮询原生层实测帧率刷新） */
@@ -1091,6 +1095,12 @@ struct Game {
     retrohost.setDisplay(this.screenScale, ratioModeOf(this.screenRatio));
   }
 
+  /** 下发应用级画面参数（纹理过滤 / 滤镜与强度）；须在 init 之后调用 */
+  private applyPictureSettings(): void {
+    retrohost.setTextureFilter(this.pictureTexture === 'linear');
+    retrohost.setScreenFilter(this.pictureFilter, this.pictureIntensity);
+  }
+
   /** 退出游戏：自动存档 → 停核 → 返回详情页 → 转场期间恢复系统栏/方向跟随。
    *  窗口恒竖屏无转屏动画，退出即两竖屏页面间的普通转场，无旋转中间态。 */
   private exitGame(): void {
@@ -1192,6 +1202,7 @@ struct Game {
     try {
       retrohost.init(getContext(this).filesDir);
       this.applyScreenSettings();
+      this.applyPictureSettings();
       if (!retrohost.loadCore(this.coreId)) {
         throw new Error(CORE_LOAD_FAILED_MARK);
       }
@@ -1235,6 +1246,9 @@ struct Game {
     this.vibEnabled = appSettings.vibrationEnabled;
     this.vibLevel = appSettings.vibrationLevel;
     this.appShowFps = appSettings.showFps;
+    this.pictureTexture = appSettings.textureFilter;
+    this.pictureFilter = appSettings.screenFilter;
+    this.pictureIntensity = appSettings.filterIntensity;
 
     // 每游戏设置：手柄显隐/互换/摇杆/大小/透明度/位置/画面/自动读档/屏幕方向
     const settings = loadGameSettings(getContext(this).filesDir, params.romName);

@@ -1038,7 +1038,7 @@
                    },
                    {
                        "name":  "mine_settings_desc",
-                           "value":  "震动反馈与帧率显示"
+                           "value":  "画面、震动与帧率显示"
                    },
                    {
                        "name":  "mine_supported_formats",
@@ -1483,6 +1483,58 @@
                    {
                        "name":  "settings_vibration_mid",
                        "value":  "中"
+                   },
+                   {
+                       "name":  "settings_picture",
+                       "value":  "画面"
+                   },
+                   {
+                       "name":  "settings_picture_desc",
+                       "value":  "画面增强与像素显示效果，全局生效"
+                   },
+                   {
+                       "name":  "settings_texture_filter",
+                       "value":  "纹理过滤"
+                   },
+                   {
+                       "name":  "settings_texture_filter_desc",
+                       "value":  "像素保留锐利边缘，平滑柔化锯齿"
+                   },
+                   {
+                       "name":  "settings_texture_nearest",
+                       "value":  "像素"
+                   },
+                   {
+                       "name":  "settings_texture_linear",
+                       "value":  "平滑"
+                   },
+                   {
+                       "name":  "settings_screen_filter",
+                       "value":  "画面滤镜"
+                   },
+                   {
+                       "name":  "settings_screen_filter_desc",
+                       "value":  "叠加复古显示器效果，关闭为原始画面"
+                   },
+                   {
+                       "name":  "settings_filter_off",
+                       "value":  "关闭"
+                   },
+                   {
+                       "name":  "settings_filter_scanline",
+                       "value":  "扫描线"
+                   },
+                   {
+                       "name":  "settings_filter_crt",
+                       "value":  "CRT"
+                   },
+                   {
+                       "name":  "settings_filter_dotmatrix",
+                       "value":  "点阵"
+                   },
+                   {
+                       "name":  "settings_filter_intensity",
+                       "value":  "强度"
                    },
                    {
                        "name":  "theme_hint",

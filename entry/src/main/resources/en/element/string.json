@@ -1022,7 +1022,7 @@
                    },
                    {
                        "name":  "mine_settings_desc",
-                           "value":  "Vibration feedback and FPS display"
+                           "value":  "Picture, vibration and FPS display"
                    },
                    {
                        "name":  "mine_supported_formats",
@@ -1467,6 +1467,58 @@
                    {
                        "name":  "settings_vibration_mid",
                        "value":  "Medium"
+                   },
+                   {
+                       "name":  "settings_picture",
+                       "value":  "Picture"
+                   },
+                   {
+                       "name":  "settings_picture_desc",
+                       "value":  "Video enhancement and pixel rendering, applies to all games"
+                   },
+                   {
+                       "name":  "settings_texture_filter",
+                       "value":  "Texture Filter"
+                   },
+                   {
+                       "name":  "settings_texture_filter_desc",
+                       "value":  "Sharp keeps crisp pixel edges, Smooth softens aliasing"
+                   },
+                   {
+                       "name":  "settings_texture_nearest",
+                       "value":  "Sharp"
+                   },
+                   {
+                       "name":  "settings_texture_linear",
+                       "value":  "Smooth"
+                   },
+                   {
+                       "name":  "settings_screen_filter",
+                       "value":  "Screen Filter"
+                   },
+                   {
+                       "name":  "settings_screen_filter_desc",
+                       "value":  "Overlay retro display effects; Off shows the original image"
+                   },
+                   {
+                       "name":  "settings_filter_off",
+                       "value":  "Off"
+                   },
+                   {
+                       "name":  "settings_filter_scanline",
+                       "value":  "Scanlines"
+                   },
+                   {
+                       "name":  "settings_filter_crt",
+                       "value":  "CRT"
+                   },
+                   {
+                       "name":  "settings_filter_dotmatrix",
+                       "value":  "Dot Matrix"
+                   },
+                   {
+                       "name":  "settings_filter_intensity",
+                       "value":  "Intensity"
                    },
                    {
                        "name":  "theme_hint",

@@ -56,6 +56,12 @@ export const setDisplay: (screenScale: number, ratioMode: number) => boolean;
  */
 export const setScreenFilter: (filterId: number, intensity: number) => boolean;
 
+/**
+ * 设置纹理过滤（下一帧实时生效，仅 GPU 渲染路径；CPU 回退路径恒为最近邻）。
+ * @param linear true 双线性平滑（柔化像素边缘）、false 最近邻（像素风，默认）
+ */
+export const setTextureFilter: (linear: boolean) => boolean;
+
 /** 获取当前实测帧率（RunLoop 每秒统计一次；未运行为 0） */
 export const getFps: () => number;
 

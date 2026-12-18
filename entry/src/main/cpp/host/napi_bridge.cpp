@@ -203,6 +203,21 @@ static napi_value SetScreenFilter(napi_env env, napi_callback_info info)
     return MakeBool(env, true);
 }
 
+// setTextureFilter(linear)：设置纹理过滤，下一帧实时生效。
+// linear=true 双线性平滑（柔化像素边缘）；false 最近邻（像素风默认）。
+// 仅 GPU 渲染路径使用；CPU 回退路径始终为最近邻。
+static napi_value SetTextureFilter(napi_env env, napi_callback_info info)
+{
+    size_t argc = 1;
+    napi_value argv[1] = { nullptr };
+    napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+    bool linear = false;
+    if (argc >= 1 && napi_get_value_bool(env, argv[0], &linear) == napi_ok) {
+        EmuHost::GetInstance().SetTextureFilter(linear);
+    }
+    return MakeBool(env, true);
+}
+
 // getFps()：返回当前实测帧率（RunLoop 每秒统计一次；未运行为 0），供帧率显示轮询
 static napi_value GetFps(napi_env env, napi_callback_info /*info*/)
 {
@@ -381,6 +396,7 @@ static napi_value InitModule(napi_env env, napi_value exports)
     RegisterFunc(env, exports, "setInput", SetInput);
     RegisterFunc(env, exports, "setDisplay", SetDisplay);
     RegisterFunc(env, exports, "setScreenFilter", SetScreenFilter);
+    RegisterFunc(env, exports, "setTextureFilter", SetTextureFilter);
     RegisterFunc(env, exports, "getFps", GetFps);
     RegisterFunc(env, exports, "saveState", SaveState);
     RegisterFunc(env, exports, "loadState", LoadState);

@@ -179,6 +179,13 @@ void VideoRenderer::SetScreenFilter(int filterId, double intensity)
     OH_LOG_INFO(LOG_APP, "screen filter: id %{public}d intensity %{public}.2f", filterId, intensity);
 }
 
+void VideoRenderer::SetTextureFilter(bool linear)
+{
+    // CPU 路径无线性插值采样，仅转发给 GPU 路径
+    gl_.SetTextureFilter(linear);
+    OH_LOG_INFO(LOG_APP, "texture filter: %{public}s", linear ? "linear" : "nearest");
+}
+
 void VideoRenderer::DestroyWindow()
 {
     // 窗口由 XComponent 创建并持有，此处仅解除引用；
@@ -396,7 +403,9 @@ void VideoRenderer::RenderFrame(const void* data, unsigned width, unsigned heigh
     bool gridVertical = false;
     uint32_t gridDarkF = 256;
     if (filterId == 1 || filterId == 2) {
-        // 扫描线 / CRT 的行因子：每条源行内自上而下按 t² 曲线渐暗
+        // 扫描线 / CRT 的行因子：每条源行内自上而下按 t² 曲线渐暗。
+        // CPU 兜底路径逐像素走字节查找表，只能压暗不能提亮（无 GPU 的 gain 补偿），
+        // EGL 不可用时整体亮度会比关闭滤镜略低
         const double k = 220.0 * intensity; // 行底最深暗度（256 系）
         for (unsigned j = 0; j < visHb; ++j) {
             double sydF = srcStartY + static_cast<double>(j) * srcVisHd / static_cast<double>(visHb);

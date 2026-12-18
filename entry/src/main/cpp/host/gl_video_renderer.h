@@ -38,6 +38,11 @@ public:
     void SetDisplayParams(double scale, int ratioMode);
     void SetScreenFilter(int filterId, double intensity);
 
+    // 纹理过滤：linear=true 双线性平滑（柔化像素边缘），false 最近邻（像素风）。
+    // 此处只记录目标值，真正的 glTexParameteri 在渲染线程的下一帧应用——
+    // 设置页调用时 EGL context 不在当前线程，直接调 GL 会失败。
+    void SetTextureFilter(bool linear);
+
     // 解除窗口引用；EGL surface 在渲染线程下一帧释放
     void DestroyWindow();
 
@@ -83,6 +88,7 @@ private:
     std::atomic<int> ratioMode_ { 0 };
     std::atomic<int> filterId_ { 0 };
     std::atomic<double> filterIntensity_ { 0.5 };
+    std::atomic<int> textureFilter_ { 0 }; // 目标纹理过滤：0 最近邻 / 1 双线性
 
     // ---- EGL 状态（仅渲染线程访问） ----
     EGLDisplay display_ = EGL_NO_DISPLAY;
@@ -105,6 +111,7 @@ private:
 
     unsigned texW_ = 0;       // 当前纹理宽（核心帧宽）
     unsigned texH_ = 0;       // 当前纹理高
+    int appliedTexFilter_ = -1; // 已下发的纹理过滤（-1 表示尚未应用，下帧强制刷一次）
     std::vector<uint32_t> upload_; // RGBA8888 行翻转暂存（width*height）
 };
 

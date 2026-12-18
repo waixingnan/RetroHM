@@ -81,6 +81,10 @@ public:
     // 2 CRT / 3 点阵；intensity 强度（0.05-1.0），实时生效
     void SetScreenFilter(int filterId, double intensity);
 
+    // 设置纹理过滤（ArkTS setTextureFilter 转发）：true 双线性平滑 / false 最近邻，
+    // 下一帧生效（GPU 路径）
+    void SetTextureFilter(bool linear);
+
     // 当前实测帧率（RunLoop 每秒统计窗口更新；未运行为 0，供 ArkTS 帧率显示轮询）
     double GetFps() const { return fps_.load(std::memory_order_relaxed); }
 
