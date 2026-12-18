@@ -241,8 +241,11 @@ export struct GameTab {
     if (this.romsOfCategory(index).length === 0) {
       // 空列表引导：提示导入
       Column({ space: 12 }) {
-        Text('🎮')
+        // 底部导航同款游戏手柄图标（sys.symbol.gamecontroller，选中态蓝色）
+        SymbolGlyph($r('sys.symbol.gamecontroller'))
           .fontSize(48)
+          .renderingStrategy(SymbolRenderingStrategy.SINGLE)
+          .fontColor([$r('app.color.accent_primary')])
         Text($r('app.string.gametab_empty_category'))
           .fontSize(16)
           .fontColor($r('app.color.text_secondary'))

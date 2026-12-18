@@ -43,8 +43,11 @@ export struct FavoritesTab {
     Column() {
       if (this.favoriteList.length === 0) {
         Column({ space: 12 }) {
-          Text('⭐')
+          // 底部导航同款收藏星标图标（sys.symbol.star，选中态蓝色）
+          SymbolGlyph($r('sys.symbol.star'))
             .fontSize(48)
+            .renderingStrategy(SymbolRenderingStrategy.SINGLE)
+            .fontColor([$r('app.color.accent_primary')])
           Text($r('app.string.favtab_empty'))
             .fontSize(16)
             .fontColor($r('app.color.text_secondary'))
