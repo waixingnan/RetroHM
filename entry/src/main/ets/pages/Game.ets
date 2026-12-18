@@ -1513,7 +1513,7 @@ struct Game {
       Column() {
         // 标题栏（拖动滑杆预览时隐藏）
         Row() {
-          Text($r('app.string.game_settings'))
+          Text($r('app.string.detail_settings_section'))
             .fontSize(17)
             .fontWeight(FontWeight.Bold)
             .fontColor($r('app.color.text_primary'))
@@ -1675,11 +1675,19 @@ struct Game {
       // 竖屏内容：面板顶部下移避让常显状态栏图标
       .padding({ left: 16, right: 16, top: this.isPortrait() ? this.statusBarH + 14 : 14, bottom: 20 })
       .backgroundColor(this.adjustKind === 0 ? $r('app.color.card_background') : Color.Transparent)
-      .transition(TransitionEffect.translate({ x: 320 })
-        .animation({ duration: 220, curve: Curve.FastOutSlowIn }))
+      // 面板本体：打开 300ms 从右侧滑入并淡入，关闭 240ms 滑出并淡出；
+      // 仅用透明度 + 位移（GPU 合成层，不触发布局重排）
+      .transition(TransitionEffect.asymmetric(
+        TransitionEffect.OPACITY.combine(TransitionEffect.translate({ x: 320 }))
+          .animation({ duration: 300, curve: Curve.EaseInOut }),
+        TransitionEffect.OPACITY.combine(TransitionEffect.translate({ x: 320 }))
+          .animation({ duration: 240, curve: Curve.EaseInOut })
+      ))
     }
     .width('100%')
     .height('100%')
+    // 整个弹层（遮罩 + 面板）再叠加一层淡入淡出，让开合更柔和
+    .transition(TransitionEffect.OPACITY.animation({ duration: 300, curve: Curve.EaseInOut }))
   }
 
   /** 编辑按键位置悬浮面板：设置面板「编辑按键位置」按钮点开。
