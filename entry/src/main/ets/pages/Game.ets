@@ -743,7 +743,7 @@ struct Game {
     if (this.isPortrait()) {
       return 0.5 * this.screenW;
     }
-    const offset = 28 * this.padScale + 10; // 半宽 28·s + 半间距 10
+    const offset = 28 * this.padScale + 5; // 半宽 28·s + 半间距 5（边缘间距 10vp）
     return this.dirBaseX() + (isStart ? -offset : offset);
   }
 
@@ -774,7 +774,7 @@ struct Game {
         ox = this.padStartDx;
         oy = this.padStartDy;
         if (this.isPortrait()) {
-          baseY = this.screenH - 18 - 170 * s + this.padCenterY() - 20 * s;
+          baseY = this.screenH - 18 - 170 * s + this.padCenterY() - (15 * s + 5);
         } else {
           baseX = this.startSelectX(true);
           baseY = this.screenH - 18 - 170 * s + this.startSelectY();
@@ -786,7 +786,7 @@ struct Game {
         ox = this.padSelectDx;
         oy = this.padSelectDy;
         if (this.isPortrait()) {
-          baseY = this.screenH - 18 - 170 * s + this.padCenterY() + 20 * s;
+          baseY = this.screenH - 18 - 170 * s + this.padCenterY() + (15 * s + 5);
         } else {
           baseX = this.startSelectX(false);
           baseY = this.screenH - 18 - 170 * s + this.startSelectY();
@@ -1439,7 +1439,7 @@ struct Game {
       .scale({ x: this.padStartPressed ? 0.88 : 1, y: this.padStartPressed ? 0.88 : 1 })
       .animation({ duration: 80, curve: Curve.FastOutSlowIn })
       .position({ x: this.startSelectX(true),
-        y: this.isPortrait() ? this.padCenterY() - 20 * this.padScale : this.startSelectY() })
+        y: this.isPortrait() ? this.padCenterY() - (15 * this.padScale + 5) : this.startSelectY() })
       .markAnchor({ x: 28 * this.padScale, y: 15 * this.padScale })
       .translate({ x: this.padStartDx, y: this.padStartDy })
       .zIndex(this.isEditTop(1) ? 100 : 1)
@@ -1471,7 +1471,7 @@ struct Game {
       .scale({ x: this.padSelectPressed ? 0.88 : 1, y: this.padSelectPressed ? 0.88 : 1 })
       .animation({ duration: 80, curve: Curve.FastOutSlowIn })
       .position({ x: this.startSelectX(false),
-        y: this.isPortrait() ? this.padCenterY() + 20 * this.padScale : this.startSelectY() })
+        y: this.isPortrait() ? this.padCenterY() + (15 * this.padScale + 5) : this.startSelectY() })
       .markAnchor({ x: 28 * this.padScale, y: 15 * this.padScale })
       .translate({ x: this.padSelectDx, y: this.padSelectDy })
       .zIndex(this.isEditTop(2) ? 100 : 1)

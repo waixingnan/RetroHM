@@ -245,7 +245,7 @@ struct PadLayoutPage {
    *  横屏位于帧率显示底边与方向键组顶边之间的中点 */
   private startSelectY(isStart: boolean): number {
     if (this.isPortraitPreview()) {
-      return this.layerTopY() + this.padCenterY() + (isStart ? -20 : 20);
+      return this.layerTopY() + this.padCenterY() + (isStart ? -20 : 20); // 15+5：边缘间距 10vp
     }
     const dirTop = this.layerTopY() + 5; // 方向键组顶部（与 Game.ets 保持一致）
     const frameBottom = 53; // 顶栏帧率胶囊底边（与 Game.ets 一致）
@@ -258,7 +258,7 @@ struct PadLayoutPage {
     if (this.isPortraitPreview()) {
       return this.realW * 0.5;
     }
-    const offset = 28 + 10; // 半宽 28 + 半间距 10（与 Game.ets 一致）
+    const offset = 28 + 5; // 半宽 28 + 半间距 5（边缘间距 10vp，与 Game.ets 一致）
     return this.dirBaseX() + (isStart ? -offset : offset);
   }
 
