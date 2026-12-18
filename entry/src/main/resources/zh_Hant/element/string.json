@@ -397,6 +397,10 @@
                        "value":  "即時存檔 · 槽 %d"
                    },
                    {
+                       "name":  "detail_slot_in_use",
+                       "value":  "使用中"
+                   },
+                   {
                        "name":  "detail_stick",
                        "value":  "搖桿控制方向"
                    },

@@ -397,6 +397,10 @@
                        "value":  "Quick Save · Slot %d"
                    },
                    {
+                       "name":  "detail_slot_in_use",
+                       "value":  "In use"
+                   },
+                   {
                        "name":  "detail_stick",
                        "value":  "Analog Stick for Directions"
                    },

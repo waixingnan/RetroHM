@@ -16,7 +16,7 @@
  *   5. 收藏/取消收藏（持久化 favorites.json，与主界面收藏页联动）。
  */
 
-import { fileIo as fs } from '@kit.CoreFileKit';
+import { fileIo as fs, fileUri } from '@kit.CoreFileKit';
 import { HdsNavDestination, hdsMaterial, ScrollEffectType as HdsScrollEffectType } from '@kit.UIDesignKit';
 import { router, uiMaterial } from '@kit.ArkUI';
 import { RomEntry, removeCustomRomAlias, setCustomRomAlias } from '../common/RomLibraryUtil';
@@ -60,6 +60,7 @@ interface SaveInfo {
 interface StateSlot {
   slot: number; // 槽位编号 0-2
   info: SaveInfo;
+  snapshotUri: string; // 该槽位的游戏画面快照（file:// URI；无存档或未截到图为空）
 }
 
 /** 补齐两位数字 */
@@ -111,6 +112,8 @@ struct GameDetail {
   /** 当前游戏设置（即改即存） */
   @Local showPad: boolean = true;
   @Local autoLoadSlot: number = 0;
+  /** 存档弹窗中当前选中的槽位（与自动存读档槽位联动；-1 未选中/关闭） */
+  @Local selectedSlot: number = 0;
   @Local orientationMode: string = 'auto';
   @Local swapPad: boolean = false;
   @Local useStick: boolean = true;
@@ -216,6 +219,11 @@ struct GameDetail {
     return `${getContext(this).filesDir}/states/${saveBaseName(this.romName)}.slot${slot}`;
   }
 
+  /** 存档快照路径（与原生存档槽一致：去扩展名基名 + .slotN.png） */
+  private snapshotPath(slot: number): string {
+    return `${getContext(this).filesDir}/snapshots/${saveBaseName(this.romName)}.slot${slot}.png`;
+  }
+
   /** 探测单个存档文件状态 */
   private statSave(path: string): SaveInfo {
     if (fs.accessSync(path)) {
@@ -229,7 +237,20 @@ struct GameDetail {
   private refreshSaves(): void {
     const list: StateSlot[] = [];
     for (let slot = 0; slot < SLOT_COUNT; slot++) {
-      list.push({ slot: slot, info: this.statSave(this.statePath(slot)) });
+      const info = this.statSave(this.statePath(slot));
+      // 只有存在存档且截到过画面时显示快照，否则用默认占位图
+      let uri = '';
+      if (info.exists) {
+        const snapPath = this.snapshotPath(slot);
+        try {
+          if (fs.accessSync(snapPath)) {
+            uri = fileUri.getUriFromPath(snapPath);
+          }
+        } catch (error) {
+          // 快照读取失败按无快照处理
+        }
+      }
+      list.push({ slot: slot, info: info, snapshotUri: uri });
     }
     this.slots = list;
     this.slotLabels = loadSlotLabels(getContext(this).filesDir, this.romName);
@@ -334,6 +355,18 @@ struct GameDetail {
   /** 切换自动存读档槽位：槽 1 → … → 槽 10 → 关闭 → 槽 1 */
   private cycleAutoLoadSlot(): void {
     this.autoLoadSlot = this.autoLoadSlot >= SLOT_COUNT - 1 ? -1 : this.autoLoadSlot + 1;
+    this.selectedSlot = this.autoLoadSlot; // 与存档弹窗中的选中态保持一致
+    this.persistSettings();
+  }
+
+  /** 点击存档槽位切换选中：同时作为自动存读档槽位。
+   *  已选中的槽位再次点击不取消（避免误触关闭自动存读档） */
+  private selectSlot(slot: number): void {
+    if (this.selectedSlot === slot) {
+      return;
+    }
+    this.selectedSlot = slot;
+    this.autoLoadSlot = slot;
     this.persistSettings();
   }
 
@@ -647,12 +680,40 @@ struct GameDetail {
       Column() {
         ForEach(this.slots, (item: StateSlot) => {
           Row() {
+            // 左侧「缩略图 + 槽位信息」：点击切换选中（右侧编辑/删除按钮不参与）
+            Row() {
+              // 该槽位的游戏画面快照；无存档或未截到图时显示手柄占位图
+              Stack() {
+              if (item.snapshotUri !== '') {
+                Image(item.snapshotUri)
+                  .width(64)
+                  .height(48)
+                  .objectFit(ImageFit.Cover)
+                  .draggable(false)
+              } else {
+                SymbolGlyph($r('sys.symbol.gamecontroller'))
+                  .fontSize(22)
+                  .fontColor([$r('app.color.text_secondary')])
+              }
+            }
+            .width(64)
+            .height(48)
+            .borderRadius(6)
+            .backgroundColor($r('app.color.item_pressed_background'))
+            .border({
+              width: this.selectedSlot === item.slot ? 2 : 0,
+              color: $r('app.color.accent_primary'),
+            })
+            .clip(true)
+            .margin({ right: 12 })
+
             Column({ space: 3 }) {
               Row({ space: 6 }) {
                 Text($r('app.string.detail_state_slot', item.slot + 1))
                   .fontSize(15)
-                  .fontWeight(FontWeight.Medium)
-                  .fontColor($r('app.color.text_primary'))
+                  .fontWeight(this.selectedSlot === item.slot ? FontWeight.Bold : FontWeight.Medium)
+                  .fontColor(this.selectedSlot === item.slot
+                    ? $r('app.color.accent_primary') : $r('app.color.text_primary'))
                 if (this.slotLabelOf(item.slot) !== '') {
                   Text(this.slotLabelOf(item.slot))
                     .fontSize(11)
@@ -664,6 +725,15 @@ struct GameDetail {
                     .borderRadius(8)
                     .backgroundColor($r('app.color.item_pressed_background'))
                 }
+                // 当前游戏使用的槽位标记（与选中态一致，切换槽位时随之移动）
+                if (this.selectedSlot === item.slot) {
+                  Text($r('app.string.detail_slot_in_use'))
+                    .fontSize(10)
+                    .fontColor(Color.White)
+                    .padding({ left: 6, right: 6, top: 1, bottom: 1 })
+                    .borderRadius(6)
+                    .backgroundColor($r('app.color.accent_primary'))
+                }
               }
               .alignItems(VerticalAlign.Center)
               Text(item.info.exists
@@ -674,6 +744,11 @@ struct GameDetail {
             }
             .alignItems(HorizontalAlign.Start)
             .layoutWeight(1)
+            }
+            .layoutWeight(1)
+            .onClick(() => {
+              this.selectSlot(item.slot);
+            })
 
             Row({ space: 8 }) {
               Text('✎')
@@ -715,8 +790,11 @@ struct GameDetail {
             .alignItems(VerticalAlign.Center)
           }
           .width('100%')
-          .padding({ top: 13, bottom: 13 })
-          .border({ width: { bottom: 0.5 }, color: $r('app.color.divider_color') })
+          .padding({ left: 8, right: 8, top: 11, bottom: 11 })
+          // 选中态：整行浅色背景 + 缩略图描边
+          .borderRadius(12)
+          .backgroundColor(this.selectedSlot === item.slot
+            ? $r('app.color.item_pressed_background') : Color.Transparent)
         }, (item: StateSlot) => `${item.slot}-${item.info.exists}-${item.info.mtime}-${this.slotLabelOf(item.slot)}`)
       }
       .width('100%')
@@ -938,6 +1016,7 @@ struct GameDetail {
     const settings = loadGameSettings(getContext(this).filesDir, this.romName);
     this.showPad = settings.showPad;
     this.autoLoadSlot = settings.autoLoadSlot;
+    this.selectedSlot = settings.autoLoadSlot; // 存档弹窗选中态与设置同步
     this.orientationMode = settings.orientation;
     this.swapPad = settings.swapPad;
     this.useStick = settings.useStick;
