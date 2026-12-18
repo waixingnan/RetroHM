@@ -85,6 +85,9 @@ public:
     // 下一帧生效（GPU 路径）
     void SetTextureFilter(bool linear);
 
+    // 请求把下一帧画面保存为 PNG（存档快照），渲染线程完成后写入 path
+    void CaptureFrame(const std::string& path);
+
     // 当前实测帧率（RunLoop 每秒统计窗口更新；未运行为 0，供 ArkTS 帧率显示轮询）
     double GetFps() const { return fps_.load(std::memory_order_relaxed); }
 

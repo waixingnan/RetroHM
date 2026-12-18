@@ -11,6 +11,8 @@
 
 #include <atomic>
 #include <cstdint>
+#include <mutex>
+#include <string>
 #include <vector>
 
 #include <native_window/external_window.h>
@@ -50,6 +52,10 @@ public:
     // 仅影响 GPU 路径（CPU 路径为自写最近邻采样，无线性插值能力）。
     void SetTextureFilter(bool linear);
 
+    // 请求把下一帧画面保存为 PNG（存档快照）：GPU 路径交给 GL 渲染器在渲染线程读取，
+    // CPU 兜底路径在下一帧本地缓冲生成后写入
+    void RequestCapture(const std::string& path);
+
     // 解除窗口引用（OnSurfaceDestroyed 时调用；窗口归 XComponent 所有，不销毁）
     void DestroyWindow();
 
@@ -87,6 +93,11 @@ private:
     // 行步长与窗口缓冲 stride 对齐，逐行拷贝零换算
     std::vector<uint32_t> localBuf_; // 本地帧缓冲（像素计，stride 对齐）
     size_t localStridePx_ = 0;       // 本地缓冲行步长（像素）
+
+    // ---- 存档快照（CPU 兜底路径，按需一次） ----
+    std::mutex captureMutex_;
+    std::string capturePath_;
+    std::atomic<bool> cpuCaptureRequested_ { false };
 
     // GPU 渲染路径：优先接管缩放与滤镜（RetroArch GLSL 移植）；
     // EGL 不可用时回退到本类的 CPU 路径（仅缩放，无滤镜）

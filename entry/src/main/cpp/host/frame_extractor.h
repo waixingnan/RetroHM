@@ -1,14 +1,16 @@
-/*
- * frame_extractor.h —— ROM 帧画面提取器
- * 职责：离线加载模拟核心跑指定帧数，捕获末帧画面并编码为 PNG 写盘，
- *       作为网络封面下载失败时的本地回退封面（游戏实际画面）。
- * 与 EmuHost 单例完全独立（自建 dlopen/回调），但通过核心库借用互斥
- * 与 EmuHost::LoadCore 协调，避免同库被二次 retro_init。
- */
 #ifndef FRAME_EXTRACTOR_H
 #define FRAME_EXTRACTOR_H
 
+#include <cstdint>
 #include <string>
+#include <vector>
+
+/**
+ * 把 RGBA8888 像素数据编码为 PNG 写入磁盘（供存档快照等复用）。
+ * rgba 需按行优先、每像素 4 字节（R,G,B,A），大小为 width*height*4。
+ */
+bool WritePngFileToDisk(const std::string& path, const std::vector<uint8_t>& rgba,
+                        unsigned width, unsigned height);
 
 /**
  * 提取 ROM 内画面帧为 PNG 封面。

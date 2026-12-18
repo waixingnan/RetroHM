@@ -370,6 +370,13 @@ std::string CoreLibNameOf(const std::string& coreId)
 
 } // namespace
 
+// 导出 PNG 写入能力：GL 渲染器按需截取当前帧作为存档快照时复用
+bool WritePngFileToDisk(const std::string& path, const std::vector<uint8_t>& rgba,
+                        unsigned width, unsigned height)
+{
+    return WritePngFile(path, rgba, width, height);
+}
+
 bool ExtractRomFrame(const std::string& filesDir, const std::string& coreId,
                      const std::string& romPath, int frames,
                      const std::string& outPngPath, std::string& err)

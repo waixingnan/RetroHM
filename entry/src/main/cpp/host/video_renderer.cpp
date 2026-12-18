@@ -13,6 +13,8 @@
 
 #include "video_renderer.h"
 
+#include "frame_extractor.h" // WritePngFileToDisk：CPU 兜底路径的存档快照落盘
+
 #include <sys/mman.h>
 
 // NEON 仅存在于 ARM 目标；x86_64（模拟器架构）走标量路径
@@ -168,6 +170,21 @@ void VideoRenderer::SetTextureFilter(bool linear)
     // CPU 路径无线性插值采样，仅转发给 GPU 路径
     gl_.SetTextureFilter(linear);
     OH_LOG_INFO(LOG_APP, "texture filter: %{public}s", linear ? "linear" : "nearest");
+}
+
+void VideoRenderer::RequestCapture(const std::string& path)
+{
+    if (path.empty()) {
+        return;
+    }
+    // GPU 路径已在渲染线程持有 EGL 上下文，交给它下一帧读取并落盘
+    if (gl_.IsActive()) {
+        gl_.RequestCapture(path);
+        return;
+    }
+    std::lock_guard<std::mutex> lock(captureMutex_);
+    capturePath_ = path;
+    cpuCaptureRequested_.store(true, std::memory_order_release);
 }
 
 void VideoRenderer::DestroyWindow()
@@ -447,6 +464,43 @@ void VideoRenderer::RenderFrame(const void* data, unsigned width, unsigned heigh
             static_cast<size_t>(bufW) * sizeof(uint32_t));
     }
     const auto copyEnd = std::chrono::steady_clock::now();
+
+    // 存档快照（CPU 兜底路径）：本地帧缓冲为 0xAARRGGBB，转 RGBA 后按 PNG 落盘
+    if (cpuCaptureRequested_.exchange(false, std::memory_order_acq_rel)) {
+        std::string path;
+        {
+            std::lock_guard<std::mutex> lock(captureMutex_);
+            path = capturePath_;
+        }
+        if (!path.empty() && bufW > 0 && bufH > 0) {
+            // 降采样到约 480 宽（缩略图足够，控制 PNG 体积）
+            const unsigned targetW = 480;
+            unsigned outW = bufW;
+            unsigned outH = bufH;
+            if (bufW > targetW) {
+                outW = targetW;
+                outH = bufH * targetW / bufW;
+                if (outH == 0) {
+                    outH = 1;
+                }
+            }
+            std::vector<uint8_t> rgba(static_cast<size_t>(outW) * outH * 4u);
+            for (unsigned j = 0; j < outH; ++j) {
+                const unsigned sy = j * bufH / outH;
+                const uint32_t* row = &localBuf_[static_cast<size_t>(sy) * localStridePx_];
+                uint8_t* out = rgba.data() + static_cast<size_t>(j) * outW * 4u;
+                for (unsigned i = 0; i < outW; ++i) {
+                    const unsigned sx = i * bufW / outW;
+                    const uint32_t c = row[sx];
+                    out[i * 4] = static_cast<uint8_t>((c >> 16) & 0xFFu);
+                    out[i * 4 + 1] = static_cast<uint8_t>((c >> 8) & 0xFFu);
+                    out[i * 4 + 2] = static_cast<uint8_t>(c & 0xFFu);
+                    out[i * 4 + 3] = 0xFFu;
+                }
+            }
+            WritePngFileToDisk(path, rgba, outW, outH);
+        }
+    }
 
     // 若为本次 mmap 的地址，写入完成后解除映射再提交
     if (mappedHere) {

@@ -364,6 +364,14 @@ void EmuHost::SetTextureFilter(bool linear)
     }
 }
 
+void EmuHost::CaptureFrame(const std::string& path)
+{
+    // 截图由渲染线程在下一帧完成（GPU：glReadPixels；CPU：本地帧缓冲）
+    if (video_ != nullptr) {
+        video_->RequestCapture(path);
+    }
+}
+
 void EmuHost::RunLoop()
 {
     // 帧时序策略：以核心声明的 fps 做时间驱动，音频缓冲水位只做慢速漂移校正。

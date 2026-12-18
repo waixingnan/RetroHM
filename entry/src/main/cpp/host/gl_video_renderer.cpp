@@ -11,6 +11,8 @@
 
 #include "gl_video_renderer.h"
 
+#include "frame_extractor.h" // WritePngFileToDisk：存档快照落盘复用 PNG 编码
+
 #include <algorithm>
 #include <cstring>
 
@@ -739,6 +741,69 @@ void GlVideoRenderer::UploadAndDraw(const void* data, unsigned width, unsigned h
             4 * sizeof(GLfloat), reinterpret_cast<const void*>(2 * sizeof(GLfloat)));
     }
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+
+    // 存档快照：按需读取一次当前帧缓冲（GL 读取必须在渲染线程、绘制之后）
+    if (captureRequested_.exchange(false, std::memory_order_acq_rel)) {
+        CaptureVisible(offX, offY, visW, visH, static_cast<int>(dstH));
+    }
+}
+
+void GlVideoRenderer::RequestCapture(const std::string& path)
+{
+    if (path.empty()) {
+        return;
+    }
+    std::lock_guard<std::mutex> lock(captureMutex_);
+    capturePath_ = path;
+    captureRequested_.store(true, std::memory_order_release);
+}
+
+void GlVideoRenderer::CaptureVisible(int offX, int offY, int visW, int visH, int dstH)
+{
+    std::string path;
+    {
+        std::lock_guard<std::mutex> lock(captureMutex_);
+        path = capturePath_;
+    }
+    if (path.empty() || visW <= 0 || visH <= 0) {
+        return;
+    }
+    const size_t rowBytes = static_cast<size_t>(visW) * 4u;
+    std::vector<uint8_t> rgba(static_cast<size_t>(visH) * rowBytes);
+    // GL 原点在左下，读取 y 需要从视口底部换算
+    glReadPixels(offX, dstH - offY - visH, visW, visH, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+    // 上下翻转为 PNG 的行序（顶部在上）
+    std::vector<uint8_t> flipped(rgba.size());
+    for (int y = 0; y < visH; ++y) {
+        std::memcpy(flipped.data() + static_cast<size_t>(y) * rowBytes,
+            rgba.data() + static_cast<size_t>(visH - 1 - y) * rowBytes, rowBytes);
+    }
+    // 降采样到约 480 宽：弹窗缩略图足够，避免全分辨率 PNG 体积过大（8MB+ → 数百 KB）
+    const int targetW = 480;
+    int outW = visW;
+    int outH = visH;
+    if (visW > targetW) {
+        outW = targetW;
+        outH = visH * targetW / visW;
+        if (outH < 1) {
+            outH = 1;
+        }
+    }
+    std::vector<uint8_t> out(static_cast<size_t>(outW) * outH * 4u);
+    for (int y = 0; y < outH; ++y) {
+        const int sy = y * visH / outH;
+        const uint8_t* srcRow = flipped.data() + static_cast<size_t>(sy) * rowBytes;
+        uint8_t* dstRow = out.data() + static_cast<size_t>(y) * outW * 4u;
+        for (int x = 0; x < outW; ++x) {
+            const int sx = x * visW / outW;
+            std::memcpy(dstRow + static_cast<size_t>(x) * 4u, srcRow + static_cast<size_t>(sx) * 4u, 4);
+        }
+    }
+    if (WritePngFileToDisk(path, out, static_cast<unsigned>(outW), static_cast<unsigned>(outH))) {
+        OH_LOG_INFO(LOG_APP, "snapshot saved (%{public}d x %{public}d)", outW, outH);
+    } else {
+        OH_LOG_ERROR(LOG_APP, "snapshot write failed");
+    }
 }
 
 bool GlVideoRenderer::RenderFrame(const void* data, unsigned width, unsigned height,

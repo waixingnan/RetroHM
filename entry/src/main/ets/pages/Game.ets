@@ -15,7 +15,7 @@
 
 import retrohost from 'libretrohost.so';
 import { display, router, window } from '@kit.ArkUI';
-import { fileIo as fs } from '@kit.CoreFileKit';
+import { fileIo as fs, fileUri } from '@kit.CoreFileKit';
 import { vibrator } from '@kit.SensorServiceKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import {
@@ -70,15 +70,6 @@ function twoDigits(n: number): string {
 function formatSlotTime(sec: number): string {
   const d = new Date(sec * 1000);
   return `${twoDigits(d.getMonth() + 1)}-${twoDigits(d.getDate())} ${twoDigits(d.getHours())}:${twoDigits(d.getMinutes())}`;
-}
-
-/** 槽位序号列表（0 到 SLOT_COUNT-1，共 10 个） */
-function slotIndexList(): number[] {
-  const list: number[] = [];
-  for (let i = 0; i < SLOT_COUNT; i++) {
-    list.push(i);
-  }
-  return list;
 }
 
 /** 画面比例设置值 → 原生渲染层比例模式（0 等比 / 1 4:3 / 2 16:9 / 3 拉伸） */
@@ -351,9 +342,6 @@ struct Game {
   /** 右侧设置面板显隐 */
   @Local showSettingsPanel: boolean = false;
 
-  /** 即时存档/读档弹窗显隐（设置面板「即时存档」按钮点开） */
-  @Local showSlotDialog: boolean = false;
-
   /** 编辑按键位置悬浮面板显隐（设置面板「编辑按键位置」按钮点开；
    *  与手柄同层布局，显示时可直接拖动按键，非模态） */
   @Local showPadEditPanel: boolean = false;
@@ -416,18 +404,6 @@ struct Game {
   private autoLoadSlot: number = 0;
   /** 屏幕方向（来自每游戏设置；auto=默认横屏）；@Local 保证切换按钮文案跟随刷新 */
   @Local orientationMode: string = 'auto';
-
-  /** 当前进度对应槽位（最近一次成功读/存档的槽位；-1 表示尚无） */
-  @Local activeSlot: number = -1;
-  /** 各槽位是否有存档（打开面板/存读档后刷新；槽位 0-9 对应槽 1-10） */
-  @Local slotHasSave: boolean[] = new Array<boolean>(SLOT_COUNT).fill(false);
-  /** 各槽位保存时间文案（无存档为「空槽位」） */
-  @Local slotTimeLabels: ResourceStr[] =
-    new Array<ResourceStr>(SLOT_COUNT).fill($r('app.string.game_slot_empty'));
-  /** 最近一次长按删除槽位的时间戳（ms）：删除后短时忽略槽位点击，防长按抬手误触存/读档 */
-  private lastDeleteAt: number = 0;
-  /** 槽位序号列表（0-9，驱动存/读档面板 ForEach 渲染 10 个槽位） */
-  private slotIndexList: number[] = slotIndexList();
 
   /** 启动中遮罩透明度：进页显示（黑底加载层），画面首帧出现后淡出 */
   @Local bootMaskOpacity: number = 1;
@@ -553,29 +529,20 @@ struct Game {
     });
   }
 
-  /** 即时存档槽路径（slot 0-9；与原生侧一致：去扩展名基名 + .slotN） */
-  private statePathOf(slot: number): string {
-    return `${getContext(this).filesDir}/states/${saveBaseName(this.romTitle)}.slot${slot}`;
+  /** 存档快照路径（与原生存档槽一致：去扩展名基名 + .slotN.png） */
+  private snapshotPathOf(slot: number): string {
+    return `${getContext(this).filesDir}/snapshots/${saveBaseName(this.romTitle)}.slot${slot}.png`;
   }
 
-  /** 刷新全部槽位的存档状态（是否存在 + 保存时间，槽 1-10） */
-  private refreshSlotStates(): void {
-    const has: boolean[] = new Array<boolean>(SLOT_COUNT).fill(false);
-    const labels: ResourceStr[] =
-      new Array<ResourceStr>(SLOT_COUNT).fill($r('app.string.game_slot_empty'));
-    for (let slot = 0; slot < SLOT_COUNT; slot++) {
-      const path = this.statePathOf(slot);
-      try {
-        if (fs.accessSync(path)) {
-          has[slot] = true;
-          labels[slot] = formatSlotTime(fs.statSync(path).mtime);
-        }
-      } catch (error) {
-        // 状态读取失败按空槽处理
-      }
+  /** 自动存档同时保存该槽位的游戏画面快照（渲染线程下一帧写入，供详情页存档列表显示） */
+  private captureSlotSnapshot(slot: number): void {
+    const dir = `${getContext(this).filesDir}/snapshots`;
+    try {
+      fs.mkdirSync(dir);
+    } catch (error) {
+      // 目录已存在时忽略
     }
-    this.slotHasSave = has;
-    this.slotTimeLabels = labels;
+    retrohost.captureGameFrame(this.snapshotPathOf(slot));
   }
 
   /** 帧率显示是否生效：全局开关开 && 本游戏开关开 */
@@ -619,55 +586,6 @@ struct Game {
     if (this.fpsTimerId >= 0) {
       clearInterval(this.fpsTimerId);
       this.fpsTimerId = -1;
-    }
-  }
-
-  /** 即时存档到指定槽位（0-2），结果以提示反馈 */
-  private saveToSlot(slot: number): void {
-    try {
-      retrohost.saveState(slot);
-      this.activeSlot = slot; // 当前进度对应槽位
-      this.refreshSlotStates();
-      this.showTip($r('app.string.game_saved_to_slot', slot + 1));
-    } catch (error) {
-      const err = error as BusinessError;
-      this.showTip($r('app.string.game_save_failed', err.message));
-    }
-  }
-
-  /** 从指定槽位读档（0-2） */
-  private loadFromSlot(slot: number): void {
-    try {
-      retrohost.loadState(slot);
-      this.activeSlot = slot; // 当前进度对应槽位
-      this.refreshSlotStates();
-      this.showTip($r('app.string.game_loaded_slot', slot + 1));
-    } catch (error) {
-      const err = error as BusinessError;
-      this.showTip($r('app.string.game_load_failed', err.message));
-    }
-  }
-
-  /** 长按槽位删除该槽存档（含 .auto 标记）：用于清理早期版本遗留的坏档 */
-  private deleteSlotSave(slot: number): void {
-    const path = this.statePathOf(slot);
-    try {
-      if (fs.accessSync(path)) {
-        fs.unlinkSync(path);
-      }
-      const marker = `${path}.auto`;
-      if (fs.accessSync(marker)) {
-        fs.unlinkSync(marker);
-      }
-      if (this.activeSlot === slot) {
-        this.activeSlot = -1;
-      }
-      this.lastDeleteAt = Date.now(); // 删除后短时忽略点击（长按抬手会误触 onClick）
-      this.refreshSlotStates();
-      this.showTip($r('app.string.game_slot_deleted', slot + 1));
-    } catch (error) {
-      const err = error as BusinessError;
-      this.showTip($r('app.string.game_delete_failed', err.message));
     }
   }
 
@@ -1128,20 +1046,27 @@ struct Game {
   /** 退出游戏：自动存档 → 停核 → 返回详情页 → 转场期间恢复系统栏/方向跟随。
    *  窗口恒竖屏无转屏动画，退出即两竖屏页面间的普通转场，无旋转中间态。 */
   private exitGame(): void {
-    if (this.autoLoadSlot >= 0) {
-      try {
-        retrohost.saveState(this.autoLoadSlot); // 退出自动存档（默认槽 1）
-      } catch (error) {
-        // 自动存档失败不阻断退出
-      }
+    const slot = this.autoLoadSlot;
+    // 先请求存档快照（渲染线程下一帧写入），稍候再存档并停止，避免先 stop 导致截不到画面
+    if (slot >= 0) {
+      this.captureSlotSnapshot(slot);
     }
-    retrohost.stop();
-    router.back();
-    // 返回后恢复系统栏/退出全屏/方向跟随：详情页转场动画掩盖布局变化，
-    // 避免 Game 页可见时内容区缩小挤压游戏画面；留 200ms 让转场先启动
     setTimeout((): void => {
-      this.restoreBars();
-    }, 200);
+      if (slot >= 0) {
+        try {
+          retrohost.saveState(slot); // 退出自动存档（默认槽 1）
+        } catch (error) {
+          // 自动存档失败不阻断退出
+        }
+      }
+      retrohost.stop();
+      router.back();
+      // 返回后恢复系统栏/退出全屏/方向跟随：详情页转场动画掩盖布局变化，
+      // 避免 Game 页可见时内容区缩小挤压游戏画面；留 200ms 让转场先启动
+      setTimeout((): void => {
+        this.restoreBars();
+      }, 200);
+    }, 250);
   }
 
   /** 退出前确认弹层（页面内自绘：系统 AlertDialog 是窗口级组件，
@@ -1240,7 +1165,6 @@ struct Game {
       if (this.autoLoadSlot >= 0) {
         try {
           retrohost.loadState(this.autoLoadSlot);
-          this.activeSlot = this.autoLoadSlot; // 当前进度对应槽位
         } catch (error) {
           // 自动读档失败（槽位为空等）不阻断游戏
         }
@@ -1333,11 +1257,10 @@ struct Game {
     }
   }
 
-  /** 互斥打开浮层：设置面板 / 即时存档弹窗 / 编辑按键悬浮面板
-   *  三者同一时间只显示一个，打开其一关闭其余 */
+  /** 互斥打开浮层：设置面板 / 编辑按键悬浮面板
+   *  两者同一时间只显示一个，打开其一关闭其余 */
   private openExclusive(which: string): void {
     this.showSettingsPanel = which === 'settings';
-    this.showSlotDialog = which === 'slots';
     this.showPadEditPanel = which === 'padEdit';
   }
 
@@ -1568,58 +1491,6 @@ struct Game {
       })
   }
 
-  /** 存/读档槽位按钮：槽号 + 保存时间/空槽位，高亮当前进度所在槽位；
-   *  长按删除该槽存档（清理坏档入口） */
-  @Builder
-  private slotCell(slot: number, isSave: boolean) {
-    Column({ space: 2 }) {
-      Row({ space: 4 }) {
-        Text($r('app.string.game_slot_n', slot + 1))
-          .fontSize(12)
-          .fontWeight(this.activeSlot === slot ? FontWeight.Bold : FontWeight.Normal)
-          .fontColor(this.activeSlot === slot ? $r('app.color.accent_primary') : $r('app.color.text_primary'))
-        if (this.activeSlot === slot) {
-          Text($r('app.string.game_current'))
-            .fontSize(9)
-            .fontColor($r('app.color.accent_primary'))
-        }
-        if (this.slotHasSave[slot]) {
-          Text($r('app.string.game_long_press_delete'))
-            .fontSize(9)
-            .fontColor($r('app.color.text_secondary'))
-        }
-      }
-      Text(this.slotTimeLabels[slot])
-        .fontSize(10)
-        .fontColor($r('app.color.text_secondary'))
-    }
-    .width('100%')
-    .padding({ top: 6, bottom: 6 })
-    .borderRadius(10)
-    .backgroundColor(this.activeSlot === slot ? $r('app.color.page_background') : Color.Transparent)
-    .border({
-      width: 1,
-      color: this.activeSlot === slot ? $r('app.color.accent_primary') : $r('app.color.divider_color'),
-    })
-    .onClick(() => {
-      // 长按删除后的抬手点击忽略（避免误触存/读档）
-      if (Date.now() - this.lastDeleteAt < 800) {
-        return;
-      }
-      if (isSave) {
-        this.saveToSlot(slot);
-      } else {
-        this.loadFromSlot(slot);
-      }
-    })
-    .gesture(LongPressGesture({ repeat: false })
-      .onAction(() => {
-        if (this.slotHasSave[slot]) {
-          this.deleteSlotSave(slot);
-        }
-      }))
-  }
-
   /** 右侧设置面板：从右侧滑入（即时存档/读档/屏幕与画面/编辑按键/操作） */
   @Builder
   private settingsPanel() {
@@ -1659,29 +1530,10 @@ struct Game {
 
         Scroll() {
           Column() {
-            // —— 即时存档 + 编辑按键位置（按钮形态：上文字下图标；点击各弹存/读档与按键编辑弹窗）——
+            // —— 编辑按键位置（按钮形态：上文字下图标；点击进入按键编辑） ——
             // （拖动滑杆预览时隐藏但保留占位）
             Column() {
               Row({ space: 10 }) {
-                Column({ space: 5 }) {
-                  Text($r('app.string.game_instant_save_load'))
-                    .fontSize(14)
-                    .fontWeight(FontWeight.Bold)
-                    .fontColor($r('app.color.text_primary'))
-                  Text('💾')
-                    .fontSize(24)
-                    .lineHeight(26)
-                }
-                .layoutWeight(1)
-                .height(76)
-                .justifyContent(FlexAlign.Center)
-                .borderRadius(12)
-                .backgroundColor($r('app.color.divider_color'))
-                .onClick(() => {
-                  this.refreshSlotStates(); // 打开弹窗前刷新各槽位存档状态
-                  this.openExclusive('slots');
-                })
-
                 Column({ space: 5 }) {
                   Text($r('app.string.game_edit_buttons'))
                     .fontSize(14)
@@ -1807,94 +1659,6 @@ struct Game {
     }
     .width('100%')
     .height('100%')
-  }
-
-  /** 即时存档/读档弹窗：设置面板「即时存档」按钮点开（页面内自绘，随内容方向旋转）。
-   *  存档/读档左右两列，各含 10 个槽位（复用 slotCell：点击存/读档、长按删除） */
-  @Builder
-  private slotDialog() {
-    Column() {
-      Column() {
-        // 标题栏
-        Row() {
-          Text($r('app.string.game_instant_save_load'))
-            .fontSize(15)
-            .fontWeight(FontWeight.Bold)
-            .fontColor($r('app.color.text_primary'))
-            .layoutWeight(1)
-          Text('✕')
-            .fontSize(14)
-            .fontColor($r('app.color.text_secondary'))
-            .width(28)
-            .height(28)
-            .textAlign(TextAlign.Center)
-            .onClick(() => {
-              this.showSlotDialog = false;
-            })
-        }
-        .width('100%')
-
-        // 存/读档两列（可滚动；小屏/横屏内容下槽位滚动查看）
-        Scroll() {
-          Row({ space: 8 }) {
-            Column({ space: 4 }) {
-              Text($r('app.string.game_save'))
-                .fontSize(11)
-                .fontColor($r('app.color.text_secondary'))
-                .width('100%')
-                .textAlign(TextAlign.Start)
-              ForEach(this.slotIndexList, (slot: number) => {
-                this.slotCell(slot, true)
-              }, (slot: number) => `save${slot}`)
-            }
-            .layoutWeight(1)
-
-            Column({ space: 4 }) {
-              Text($r('app.string.game_load'))
-                .fontSize(11)
-                .fontColor($r('app.color.text_secondary'))
-                .width('100%')
-                .textAlign(TextAlign.Start)
-              ForEach(this.slotIndexList, (slot: number) => {
-                this.slotCell(slot, false)
-              }, (slot: number) => `load${slot}`)
-            }
-            .layoutWeight(1)
-          }
-          .width('100%')
-          .alignItems(VerticalAlign.Top)
-        }
-        .layoutWeight(1)
-        .width('100%')
-        .margin({ top: 6 })
-        .scrollBar(BarState.Off)
-        .align(Alignment.Top)
-      }
-      .width(320)
-      .constraintSize({ maxHeight: '70%' })
-      .padding({ left: 16, right: 16, top: 14, bottom: 14 })
-      .borderRadius(16)
-      .backgroundColor($r('app.color.card_background'))
-      .onClick(() => {
-        // 拦截冒泡：点卡片不触发外层遮罩关闭
-      })
-      // 卡片弹入/收起：透明度 + 缩放（0.92→1），系统弹窗式手感
-      .transition(TransitionEffect.OPACITY
-        .combine(TransitionEffect.scale({ x: 0.92, y: 0.92 }))
-        .animation({ duration: 220, curve: Curve.FastOutSlowIn }))
-    }
-    .width('100%')
-    .height('100%')
-    .justifyContent(FlexAlign.Start)
-    .alignItems(HorizontalAlign.Center)
-    // 竖屏内容：弹窗顶部下移避让常显状态栏图标
-    .padding({ top: this.isPortrait() ? this.statusBarH + 8 : 8 })
-    .backgroundColor('rgba(0,0,0,0.6)')
-    .onClick(() => {
-      this.showSlotDialog = false; // 点遮罩关闭
-    })
-    // 遮罩单独渐变（与卡片缩放解耦，各自节奏）
-    .transition(TransitionEffect.OPACITY.animation({ duration: 200, curve: Curve.EaseOut }))
   }
 
   /** 编辑按键位置悬浮面板：设置面板「编辑按键位置」按钮点开。
@@ -2096,7 +1860,6 @@ struct Game {
           .borderRadius(14)
           .backgroundColor('rgba(255,255,255,0.18)')
           .onClick(() => {
-            this.refreshSlotStates(); // 打开面板前刷新各槽位存档状态
             this.openExclusive('settings');
           })
         Text($r('app.string.game_exit'))
@@ -2275,11 +2038,6 @@ struct Game {
       // ---------- 右侧设置面板（滑入，弹层置顶） ----------
       if (this.showSettingsPanel) {
         this.settingsPanel()
-      }
-
-      // ---------- 即时存档/读档弹窗（设置面板「即时存档」按钮点开，弹层置顶） ----------
-      if (this.showSlotDialog) {
-        this.slotDialog()
       }
 
       // ---------- 启动遮罩：核心 boot 期间显示，画面首帧出现后淡出 ----------

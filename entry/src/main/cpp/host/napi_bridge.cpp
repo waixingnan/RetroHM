@@ -218,6 +218,22 @@ static napi_value SetTextureFilter(napi_env env, napi_callback_info info)
     return MakeBool(env, true);
 }
 
+// captureGameFrame(path)：把当前游戏画面保存为 PNG（存档快照）。
+// 截图在渲染线程下一帧完成（GPU 为 glReadPixels，CPU 兜底为本地帧缓冲）
+static napi_value CaptureGameFrame(napi_env env, napi_callback_info info)
+{
+    size_t argc = 1;
+    napi_value argv[1] = { nullptr };
+    napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+    char path[1024] = { 0 };
+    size_t len = 0;
+    if (argc >= 1
+        && napi_get_value_string_utf8(env, argv[0], path, sizeof(path) - 1, &len) == napi_ok) {
+        EmuHost::GetInstance().CaptureFrame(std::string(path, len));
+    }
+    return MakeBool(env, true);
+}
+
 // getFps()：返回当前实测帧率（RunLoop 每秒统计一次；未运行为 0），供帧率显示轮询
 static napi_value GetFps(napi_env env, napi_callback_info /*info*/)
 {
@@ -397,6 +413,7 @@ static napi_value InitModule(napi_env env, napi_value exports)
     RegisterFunc(env, exports, "setDisplay", SetDisplay);
     RegisterFunc(env, exports, "setScreenFilter", SetScreenFilter);
     RegisterFunc(env, exports, "setTextureFilter", SetTextureFilter);
+    RegisterFunc(env, exports, "captureGameFrame", CaptureGameFrame);
     RegisterFunc(env, exports, "getFps", GetFps);
     RegisterFunc(env, exports, "saveState", SaveState);
     RegisterFunc(env, exports, "loadState", LoadState);

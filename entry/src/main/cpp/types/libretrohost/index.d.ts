@@ -61,6 +61,12 @@ export const setScreenFilter: (filterId: number, intensity: number) => boolean;
  * @param linear true 双线性平滑（柔化像素边缘）、false 最近邻（像素风，默认）
  */
 export const setTextureFilter: (linear: boolean) => boolean;
+/**
+ * 把当前游戏画面保存为 PNG（存档快照，用于存档弹窗缩略图）。
+ * 渲染线程下一帧完成写入；游戏未运行时调用无效果。
+ * @param path 目标 PNG 路径（应用沙箱绝对路径）
+ */
+export const captureGameFrame: (path: string) => boolean;
 
 /** 获取当前实测帧率（RunLoop 每秒统计一次；未运行为 0） */
 export const getFps: () => number;

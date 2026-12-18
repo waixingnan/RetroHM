@@ -14,6 +14,7 @@
 #define GL_VIDEO_RENDERER_H
 
 #include <atomic>
+#include <string>
 #include <cstdint>
 #include <mutex>
 #include <vector>
@@ -42,6 +43,10 @@ public:
     // 此处只记录目标值，真正的 glTexParameteri 在渲染线程的下一帧应用——
     // 设置页调用时 EGL context 不在当前线程，直接调 GL 会失败。
     void SetTextureFilter(bool linear);
+
+    // 请求把下一帧可见画面保存为 PNG（存档快照）。GL 读取必须在渲染线程执行，
+    // 这里只记录目标路径，由下一帧绘制完成后落盘。
+    void RequestCapture(const std::string& path);
 
     // 解除窗口引用；EGL surface 在渲染线程下一帧释放
     void DestroyWindow();
@@ -93,6 +98,9 @@ private:
     void UploadAndDraw(const void* data, unsigned width, unsigned height,
         size_t pitch, enum retro_pixel_format fmt);
 
+    // 读取当前帧缓冲的可见区域并保存为 PNG（仅渲染线程，绘制后调用）
+    void CaptureVisible(int offX, int offY, int visW, int visH, int dstH);
+
     // ---- 窗口状态（跨线程，原子传递） ----
     std::atomic<void*> window_ { nullptr };    std::atomic<uint32_t> surfaceW_ { 0 };
     std::atomic<uint32_t> surfaceH_ { 0 };
@@ -106,6 +114,11 @@ private:
     std::atomic<int> filterId_ { 0 };
     std::atomic<double> filterIntensity_ { 0.5 };
     std::atomic<int> textureFilter_ { 0 }; // 目标纹理过滤：0 最近邻 / 1 双线性
+
+    // ---- 存档快照（按需一次） ----
+    std::mutex captureMutex_;              // 保护 capturePath_
+    std::string capturePath_;              // 目标 PNG 路径
+    std::atomic<bool> captureRequested_ { false };
 
     // ---- EGL 状态（仅渲染线程访问） ----
     EGLDisplay display_ = EGL_NO_DISPLAY;
