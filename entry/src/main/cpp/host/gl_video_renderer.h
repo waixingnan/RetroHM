@@ -58,6 +58,21 @@ public:
     bool IsActive() const { return active_.load(std::memory_order_relaxed); }
 
 private:
+    // 一个已编译的着色器程序及其 uniform/attribute 位置缓存。
+    // 不同滤镜用独立 program：避免单 program 内多套算法分支带来的寄存器和分支开销。
+    struct GlProgram {
+        GLuint id = 0;
+        GLint attrPos = -1;
+        GLint attrTex = -1;
+        GLint uniTex = -1;
+        GLint uniSrcSize = -1;
+        GLint uniTexRect = -1;
+        GLint uniSwapRB = -1;
+        GLint uniIntensity = -1;
+        GLint uniOutSize = -1;
+        bool failed = false; // 编译/链接失败，不再重试
+    };
+
     // 串行化「渲染帧」与「窗口销毁」：XComponent 销毁 surface 时，渲染线程
     // 可能仍在 eglSwapBuffers 内访问它，会造成页面节点析构崩溃
     //（实测 SIGSEGV@PageNode::~PageNode）。两边都持此锁即可消除竞态。
@@ -67,8 +82,10 @@ private:
     bool EnsureEgl();
     // 释放 EGL surface/context/display（渲染线程）
     void ReleaseEgl();
-    // 编译并链接着色器程序，建立纹理与顶点缓冲
+    // 创建纹理/顶点缓冲并编译直通 program（滤镜 program 按需懒编译）
     bool EnsureProgram();
+    // 按滤镜编号编译对应 program（0 直通 / 1 扫描线 / 2 CRT / 3 点阵）
+    bool EnsureProgramFor(int filterId);
     // 释放 GL 对象（program/texture/buffer）
     void ReleaseProgram();
 
@@ -97,17 +114,9 @@ private:
     EGLConfig config_ = nullptr;
 
     // ---- GL 对象（仅渲染线程访问） ----
-    GLuint program_ = 0;
+    GlProgram programs_[4];   // 0 直通 / 1 扫描线 / 2 CRT / 3 点阵（懒编译）
     GLuint texture_ = 0;
     GLuint vbo_ = 0;
-    GLint attrPos_ = -1;
-    GLint attrTex_ = -1;
-    GLint uniTex_ = -1;
-    GLint uniSrcSize_ = -1;
-    GLint uniFilter_ = -1;
-    GLint uniIntensity_ = -1;
-    GLint uniTexRect_ = -1;   // 源采样窗口（含居中裁剪）：xy=左上 uv，zw=右下 uv
-    GLint uniSwapRB_ = -1;    // XRGB8888 零拷贝直传时在着色器内交换 R/B
 
     unsigned texW_ = 0;       // 当前纹理宽（核心帧宽）
     unsigned texH_ = 0;       // 当前纹理高

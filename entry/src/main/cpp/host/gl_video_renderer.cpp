@@ -25,71 +25,216 @@ namespace {
 const char* kVertexShader = R"(
 attribute vec2 aPos;
 attribute vec2 aTex;
-varying vec2 vTex;
+varying highp vec2 vTex;
 void main() {
     vTex = aTex;
     gl_Position = vec4(aPos, 0.0, 1.0);
 }
 )";
 
-// 片元着色器：比例适配由视口完成，这里只负责采样与滤镜。
-// 滤镜按目标像素（gl_FragCoord）计算扫描线/荫罩，与 CPU 版的按目标行暗化一致。
-// 三个滤镜都用原始乘性暗化，再按各自的平均衰减量反向提亮（gain），
-// 使开关滤镜时整体亮度基本一致；亮部会被帧缓冲削顶，这是 8bit 输出下保持
-// 平均亮度的代价（与 RetroArch 同类做法）。
-const char* kFragmentShader = R"(
+// ---------------------------------------------------------------------------
+// 滤镜着色器移植自 RetroArch GLSL shader 库（libretro/glsl-shaders）：
+//   滤镜 1 扫描线：crt/shaders/zfast_crt.glsl（Greg Hogan，GPL-2.0-or-later）
+//   滤镜 2 CRT：  crt/shaders/crt-easymode.glsl（EasyMode，GPL）
+//   滤镜 3 点阵：handheld/shaders/dot.glsl（Themaister，Public domain）
+// 移植说明：
+//   1. 原 shader 由 RetroArch 的顶点/片元双阶段与 MVPMatrix 提供坐标，这里改为
+//      单个全屏 quad + vTex，并把 RetroArch 的「纹理 uv」换成本地采样窗口映射
+//      （uTexRect 为居中裁剪后的可见 uv 窗口）；
+//   2. 参数用 #pragma 声明、由 RetroArch 菜单调节，这里统一映射到 uIntensity
+//      （设置页的「滤镜强度」滑块）；
+//   3. XRGB8888 零拷贝直传时纹理内存序为 BGR，采样后按 uSwapRB 交换。
+// ---------------------------------------------------------------------------
+
+// 滤镜 1：zfast_crt 的扫描线（Quilez 锐化采样 + 亮度自适应扫描线，不含掩膜）
+const char* kFragmentScanline = R"(
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
 precision mediump float;
-varying vec2 vTex;
+#endif
+varying highp vec2 vTex;
 uniform sampler2D uTex;
-uniform int uFilter;
-uniform float uIntensity;
 uniform vec2 uSrcSize;
 uniform vec4 uTexRect;
 uniform int uSwapRB;
+uniform float uIntensity;
+
+vec3 tap(vec2 uv) {
+    vec3 c = texture2D(uTex, uv).rgb;
+    return (uSwapRB == 1) ? c.bgr : c;
+}
+
 void main() {
-    // XRGB8888 直传时纹理内存序为 B,G,R,X，采样得到 BGR，此处交换回 RGB（省去每帧逐像素转换）
-    vec3 sampled = texture2D(uTex, vTex).rgb;
-    vec3 rgb = (uSwapRB == 1) ? sampled.bgr : sampled;
-    if (uFilter == 0) {
-        gl_FragColor = vec4(rgb, 1.0);
-        return;
-    }
-    float gain = 1.0;
-    if (uFilter == 1) {
-        // 扫描线：隔行暗化，隔行覆盖率 0.5，按此反向提亮
-        gain = 1.0 / (1.0 - 0.5 * uIntensity);
-        float row = floor(gl_FragCoord.y);
-        if (mod(row, 2.0) < 1.0) {
-            rgb *= (1.0 - uIntensity);
-        }
-    } else if (uFilter == 2) {
-        // CRT：隔行暗化 + RGB 荫罩。平均行因子 1-0.4i，荫罩平均 (1+2(1-0.5i))/3 = 1-i/3
-        float dim = 1.0 - uIntensity * 0.5;
-        gain = 1.0 / ((1.0 - 0.4 * uIntensity) * (1.0 - uIntensity / 3.0));
-        float row = floor(gl_FragCoord.y);
-        if (mod(row, 2.0) < 1.0) {
-            rgb *= (1.0 - uIntensity * 0.8);
-        }
-        float col = mod(floor(gl_FragCoord.x), 3.0);
-        if (col < 1.0) {
-            rgb *= vec3(1.0, dim, dim);
-        } else if (col < 2.0) {
-            rgb *= vec3(dim, 1.0, dim);
-        } else {
-            rgb *= vec3(dim, dim, 1.0);
-        }
+    vec2 uv = uTexRect.xy + vTex * (uTexRect.zw - uTexRect.xy);
+    // iquilezles 纹理采样锐化：把采样点向像素中心收敛
+    vec2 p = uv * uSrcSize;
+    vec2 i = floor(p) + 0.5;
+    vec2 f = p - i;
+    vec2 sp = (i + 4.0 * f * f * f) / uSrcSize;
+    sp.x = mix(sp.x, uv.x, 0.30); // BLURSCALEX
+
+    float y = f.y * f.y;
+    float yy = y * y;
+    // LOWLUMSCAN/HILUMSCAN 由强度映射；BRIGHTBOOST 取原版 1.25
+    float lowScan = 6.0 * uIntensity;
+    float highScan = 8.0 * uIntensity;
+    float scanA = 1.25 - lowScan * (y - 2.05 * yy);
+    float scanB = 1.0 - highScan * (yy - 2.8 * yy * y);
+    vec3 colour = tap(sp);
+    // 按像素亮度在「暗部扫描线」与「亮部扫描线」之间过渡（原版 maskFade = 0.3333*0.8）
+    float w = mix(scanA, scanB, dot(colour, vec3(0.2666)));
+    // 亮度补偿：原版扫描线会整体略压暗，按强度补回，保持开关滤镜亮度一致
+    gl_FragColor = vec4(colour * w * (1.0 + 0.12 * uIntensity), 1.0);
+}
+)";
+
+// 滤镜 2：crt-easymode（关闭 Lanczos 以适配移动 GPU，保留线性 2x2 采样）。
+// 掩膜相位按屏幕像素计算，必须用高精度：mediump 在 1000+ 像素坐标下会丢精度，
+// 导致相位错乱、画面右半出现粗彩色竖线。
+const char* kFragmentCrt = R"(
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying highp vec2 vTex;
+uniform sampler2D uTex;
+uniform highp vec2 uSrcSize;
+uniform highp vec4 uTexRect;
+uniform int uSwapRB;
+uniform float uIntensity;
+uniform highp vec2 uOutSize;
+
+vec3 tap(vec2 uv) {
+    vec3 c = texture2D(uTex, uv).rgb;
+    return (uSwapRB == 1) ? c.bgr : c;
+}
+
+// 半圆 S 曲线：让像素内插值更锐利（原版 curve_distance）
+float curveDistance(float x, float sharp) {
+    float xs = step(0.5, x);
+    float d = x - xs;
+    float curve = 0.5 - sqrt(max(0.25 - d * d, 0.0)) * sign(0.5 - x);
+    return mix(x, curve, sharp);
+}
+
+void main() {
+    vec2 uv = uTexRect.xy + vTex * (uTexRect.zw - uTexRect.xy);
+    vec2 texel = 1.0 / uSrcSize;
+    vec2 pixCo = uv * uSrcSize - vec2(0.5);
+    vec2 texCo = (floor(pixCo) + vec2(0.5)) / uSrcSize;
+    vec2 dist = fract(pixCo);
+
+    // 水平锐化（SHARPNESS_H = 0.5）后做垂直混合（SHARPNESS_V = 1.0）
+    float cx = curveDistance(dist.x, 0.25);
+    vec3 c0 = mix(tap(texCo), tap(texCo + vec2(texel.x, 0.0)), cx);
+    vec3 c1 = mix(tap(texCo + vec2(0.0, texel.y)),
+                  tap(texCo + vec2(texel.x, texel.y)), cx);
+    vec3 col = mix(c0, c1, curveDistance(dist.y, 1.0));
+
+    col = pow(col, vec3(2.0)); // GAMMA_INPUT
+
+    // 扫描线：按像素亮度自适应束宽，频率对齐源像素行
+    float luma = dot(vec3(0.2126, 0.7152, 0.0722), col);
+    float bright = (max(col.r, max(col.g, col.b)) + luma) * 0.5;
+    float scanBright = clamp(bright, 0.35, 0.65);
+    float scanWeight = 1.0 - pow(cos(uv.y * 2.0 * 3.14159265 * uSrcSize.y) * 0.5 + 0.5, 1.5)
+        * uIntensity;
+
+    // RGB 点阵掩膜（MASK_STRENGTH 0.3，按屏幕像素相位取三通道之一）。
+    // 掩膜把每像素的两个通道压暗，是 CRT 偏暗的主因，这里随强度收浅并在下面提亮补偿。
+    // 相位直接取屏幕像素列号（gl_FragCoord.x，高精度），避免插值坐标乘大数后丢精度
+    float mask = 1.0 - 0.3 * uIntensity;
+    float dotNo = mod(floor(gl_FragCoord.x), 3.0);
+    vec3 maskW;
+    if (dotNo < 1.0) {
+        maskW = vec3(1.0, mask, mask);
+    } else if (dotNo < 2.0) {
+        maskW = vec3(mask, 1.0, mask);
     } else {
-        // 点阵：源像素边界处压暗成网格线（线宽约 0.16 源像素）。
-        // 覆盖率按 0.26 估计（含 smoothstep 过渡带）：高光削顶会吃掉一部分增益
-        gain = 1.0 / (1.0 - 0.26 * uIntensity);
-        vec2 span = uTexRect.zw - uTexRect.xy;
-        vec2 sp = (vTex - uTexRect.xy) / span * uSrcSize;
-        vec2 f = fract(sp);
-        float edge = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
-        float line = smoothstep(0.0, 0.08, edge);
-        rgb *= mix(1.0 - uIntensity, 1.0, line);
+        maskW = vec3(mask, mask, 1.0);
     }
-    gl_FragColor = vec4(rgb * gain, 1.0);
+
+    vec3 base = col;
+    col *= vec3(scanWeight);
+    col = mix(col, base, scanBright);
+    col *= maskW;
+    col = pow(col, vec3(1.0 / 1.8)); // GAMMA_OUTPUT
+    // BRIGHT_BOOST：原版 1.2，再按强度补一点掩膜/扫描线造成的亮度损失
+    gl_FragColor = vec4(col * (1.2 + 0.2 * uIntensity), 1.0);
+}
+)";
+
+// 滤镜 3：dot.glsl（Game Boy 点阵，9 tap 的 exp 衰减点阵）
+const char* kFragmentDot = R"(
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying highp vec2 vTex;
+uniform sampler2D uTex;
+uniform vec2 uSrcSize;
+uniform vec4 uTexRect;
+uniform int uSwapRB;
+uniform float uIntensity;
+
+vec3 tap(vec2 uv) {
+    vec3 c = texture2D(uTex, uv).rgb;
+    return (uSwapRB == 1) ? c.bgr : c;
+}
+
+// 源像素中心坐标 → 纹理 uv
+vec3 samplePix(vec2 pixel) {
+    vec2 uv = uTexRect.xy + pixel / uSrcSize * (uTexRect.zw - uTexRect.xy);
+    return tap(uv);
+}
+
+// 单个点的亮度衰减：距点中心越远越暗（原版 lookup）
+vec3 lookup(vec2 local, vec2 offset, vec3 color) {
+    vec2 delta = local - (offset + vec2(0.5));
+    float d = sqrt(dot(delta, delta));
+    float bright = dot(color, vec3(0.30, 0.59, 0.11));
+    float bloom = mix(1.05, 0.95, bright); // 1.0 ± shine(0.05)
+    return color * exp(-2.4 * d * bloom);
+}
+
+void main() {
+    vec2 uv = uTexRect.xy + vTex * (uTexRect.zw - uTexRect.xy);
+    vec2 pos = uv * uSrcSize;
+    vec2 local = fract(pos);
+    vec2 base = floor(pos) + 0.5;
+
+    vec3 mid = samplePix(base);
+    vec3 color = vec3(0.0);
+    color += lookup(local, vec2(-1.0, -1.0), samplePix(base + vec2(-1.0, -1.0)));
+    color += lookup(local, vec2( 0.0, -1.0), samplePix(base + vec2( 0.0, -1.0)));
+    color += lookup(local, vec2( 1.0, -1.0), samplePix(base + vec2( 1.0, -1.0)));
+    color += lookup(local, vec2(-1.0,  0.0), samplePix(base + vec2(-1.0,  0.0)));
+    color += lookup(local, vec2( 0.0,  0.0), mid);
+    color += lookup(local, vec2( 1.0,  0.0), samplePix(base + vec2( 1.0,  0.0)));
+    color += lookup(local, vec2(-1.0,  1.0), samplePix(base + vec2(-1.0,  1.0)));
+    color += lookup(local, vec2( 0.0,  1.0), samplePix(base + vec2( 0.0,  1.0)));
+    color += lookup(local, vec2( 1.0,  1.0), samplePix(base + vec2( 1.0,  1.0)));
+
+    float blend = 0.35 + 0.6 * uIntensity; // Dot Blend：强度越高越接近纯点阵
+    vec3 outColor = mix(1.2 * mid, color, blend);
+    gl_FragColor = vec4(outColor, 1.0);
+}
+)";
+
+// 直通（无滤镜）：仅采样 + R/B 交换
+const char* kFragmentPassthrough = R"(
+precision mediump float;
+varying highp vec2 vTex;
+uniform sampler2D uTex;
+uniform vec4 uTexRect;
+uniform int uSwapRB;
+void main() {
+    vec2 uv = uTexRect.xy + vTex * (uTexRect.zw - uTexRect.xy);
+    vec3 c = texture2D(uTex, uv).rgb;
+    gl_FragColor = vec4((uSwapRB == 1) ? c.bgr : c, 1.0);
 }
 )";
 
@@ -333,66 +478,22 @@ void GlVideoRenderer::ReleaseProgram()
         glDeleteBuffers(1, &vbo_);
         vbo_ = 0;
     }
-    if (program_ != 0) {
-        glDeleteProgram(program_);
-        program_ = 0;
+    for (int i = 0; i < 4; ++i) {
+        if (programs_[i].id != 0) {
+            glDeleteProgram(programs_[i].id);
+        }
+        programs_[i] = GlProgram();
     }
-    attrPos_ = -1;
-    attrTex_ = -1;
-    uniTex_ = -1;
-    uniSrcSize_ = -1;
-    uniFilter_ = -1;
-    uniIntensity_ = -1;
-    uniTexRect_ = -1;
     texW_ = 0;
     texH_ = 0;
 }
 
 bool GlVideoRenderer::EnsureProgram()
 {
-    const GLuint vs = CompileShader(GL_VERTEX_SHADER, kVertexShader);
-    const GLuint fs = CompileShader(GL_FRAGMENT_SHADER, kFragmentShader);
-    if (vs == 0 || fs == 0) {
-        if (vs != 0) {
-            glDeleteShader(vs);
-        }
-        if (fs != 0) {
-            glDeleteShader(fs);
-        }
+    // 直通 program 必须成功，否则整个 GPU 路径不可用
+    if (!EnsureProgramFor(0)) {
         return false;
     }
-    program_ = glCreateProgram();
-    if (program_ == 0) {
-        glDeleteShader(vs);
-        glDeleteShader(fs);
-        return false;
-    }
-    glAttachShader(program_, vs);
-    glAttachShader(program_, fs);
-    glLinkProgram(program_);
-    // 着色器对象链接后即可删除，程序对象已持有其内容
-    glDeleteShader(vs);
-    glDeleteShader(fs);
-
-    GLint ok = GL_FALSE;
-    glGetProgramiv(program_, GL_LINK_STATUS, &ok);
-    if (ok != GL_TRUE) {
-        char log[512] = { 0 };
-        glGetProgramInfoLog(program_, sizeof(log) - 1, nullptr, log);
-        OH_LOG_ERROR(LOG_APP, "program link failed: %{public}s", log);
-        glDeleteProgram(program_);
-        program_ = 0;
-        return false;
-    }
-
-    attrPos_ = glGetAttribLocation(program_, "aPos");
-    attrTex_ = glGetAttribLocation(program_, "aTex");
-    uniTex_ = glGetUniformLocation(program_, "uTex");
-    uniSrcSize_ = glGetUniformLocation(program_, "uSrcSize");
-    uniFilter_ = glGetUniformLocation(program_, "uFilter");
-    uniIntensity_ = glGetUniformLocation(program_, "uIntensity");
-    uniTexRect_ = glGetUniformLocation(program_, "uTexRect");
-    uniSwapRB_ = glGetUniformLocation(program_, "uSwapRB");
 
     glGenTextures(1, &texture_);
     glBindTexture(GL_TEXTURE_2D, texture_);
@@ -407,6 +508,78 @@ bool GlVideoRenderer::EnsureProgram()
     glGenBuffers(1, &vbo_);
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_BLEND);
+    return true;
+}
+
+bool GlVideoRenderer::EnsureProgramFor(int filterId)
+{
+    if (filterId < 0 || filterId > 3) {
+        filterId = 0;
+    }
+    GlProgram& prog = programs_[filterId];
+    if (prog.id != 0) {
+        return true;
+    }
+    if (prog.failed) {
+        return false;
+    }
+    const char* fsSource = kFragmentPassthrough;
+    if (filterId == 1) {
+        fsSource = kFragmentScanline;
+    } else if (filterId == 2) {
+        fsSource = kFragmentCrt;
+    } else if (filterId == 3) {
+        fsSource = kFragmentDot;
+    }
+
+    const GLuint vs = CompileShader(GL_VERTEX_SHADER, kVertexShader);
+    const GLuint fs = CompileShader(GL_FRAGMENT_SHADER, fsSource);
+    if (vs == 0 || fs == 0) {
+        if (vs != 0) {
+            glDeleteShader(vs);
+        }
+        if (fs != 0) {
+            glDeleteShader(fs);
+        }
+        prog.failed = true;
+        OH_LOG_ERROR(LOG_APP, "filter program %{public}d: shader compile failed", filterId);
+        return false;
+    }
+    const GLuint id = glCreateProgram();
+    if (id == 0) {
+        glDeleteShader(vs);
+        glDeleteShader(fs);
+        prog.failed = true;
+        return false;
+    }
+    glAttachShader(id, vs);
+    glAttachShader(id, fs);
+    glLinkProgram(id);
+    // 着色器对象链接后即可删除，程序对象已持有其内容
+    glDeleteShader(vs);
+    glDeleteShader(fs);
+
+    GLint ok = GL_FALSE;
+    glGetProgramiv(id, GL_LINK_STATUS, &ok);
+    if (ok != GL_TRUE) {
+        char log[512] = { 0 };
+        glGetProgramInfoLog(id, sizeof(log) - 1, nullptr, log);
+        OH_LOG_ERROR(LOG_APP, "filter program %{public}d link failed: %{public}s", filterId, log);
+        glDeleteProgram(id);
+        prog.failed = true;
+        return false;
+    }
+
+    prog.id = id;
+    prog.attrPos = glGetAttribLocation(id, "aPos");
+    prog.attrTex = glGetAttribLocation(id, "aTex");
+    prog.uniTex = glGetUniformLocation(id, "uTex");
+    prog.uniSrcSize = glGetUniformLocation(id, "uSrcSize");
+    prog.uniTexRect = glGetUniformLocation(id, "uTexRect");
+    prog.uniSwapRB = glGetUniformLocation(id, "uSwapRB");
+    prog.uniIntensity = glGetUniformLocation(id, "uIntensity");
+    prog.uniOutSize = glGetUniformLocation(id, "uOutSize");
+    OH_LOG_INFO(LOG_APP, "filter program %{public}d ready", filterId);
     return true;
 }
 
@@ -515,35 +688,47 @@ void GlVideoRenderer::UploadAndDraw(const void* data, unsigned width, unsigned h
     // GL 视口原点在左下，offY 从顶部计算，需要翻转
     glViewport(offX, static_cast<GLsizei>(dstH) - offY - visH, visW, visH);
 
+    // 顶点纹理坐标用 0~1 的 quad 坐标；采样窗口（uTexRect，含居中裁剪）由
+    // 片元着色器统一映射，避免两处各做一次裁剪导致坐标错位
     const GLfloat vertices[] = {
-        -1.0f, -1.0f, static_cast<GLfloat>(u0), static_cast<GLfloat>(v1),
-         1.0f, -1.0f, static_cast<GLfloat>(u1), static_cast<GLfloat>(v1),
-        -1.0f,  1.0f, static_cast<GLfloat>(u0), static_cast<GLfloat>(v0),
-         1.0f,  1.0f, static_cast<GLfloat>(u1), static_cast<GLfloat>(v0)
+        -1.0f, -1.0f, 0.0f, 1.0f,
+         1.0f, -1.0f, 1.0f, 1.0f,
+        -1.0f,  1.0f, 0.0f, 0.0f,
+         1.0f,  1.0f, 1.0f, 0.0f
     };
 
-    glUseProgram(program_);
+    // ---- 选择滤镜 program（懒编译；编译失败回退直通） ----
+    int filterId = filterId_.load(std::memory_order_relaxed);
+    if (filterId < 0 || filterId > 3) {
+        filterId = 0;
+    }
+    if (!EnsureProgramFor(filterId)) {
+        filterId = 0;
+    }
+    GlProgram& prog = programs_[filterId];
+
+    glUseProgram(prog.id);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, texture_);
-    glUniform1i(uniTex_, 0);
-    glUniform2f(uniSrcSize_, static_cast<GLfloat>(width), static_cast<GLfloat>(height));
-    glUniform1i(uniFilter_, filterId_.load(std::memory_order_relaxed));
-    glUniform1f(uniIntensity_,
+    glUniform1i(prog.uniTex, 0);
+    glUniform2f(prog.uniSrcSize, static_cast<GLfloat>(width), static_cast<GLfloat>(height));
+    glUniform1f(prog.uniIntensity,
         static_cast<GLfloat>(filterIntensity_.load(std::memory_order_relaxed)));
-    glUniform1i(uniSwapRB_, directXrgb ? 1 : 0);
-    glUniform4f(uniTexRect_, static_cast<GLfloat>(u0), static_cast<GLfloat>(v0),
+    glUniform1i(prog.uniSwapRB, directXrgb ? 1 : 0);
+    glUniform4f(prog.uniTexRect, static_cast<GLfloat>(u0), static_cast<GLfloat>(v0),
         static_cast<GLfloat>(u1), static_cast<GLfloat>(v1));
+    glUniform2f(prog.uniOutSize, static_cast<GLfloat>(visW), static_cast<GLfloat>(visH));
 
     glBindBuffer(GL_ARRAY_BUFFER, vbo_);
     glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STREAM_DRAW);
-    if (attrPos_ >= 0) {
-        glEnableVertexAttribArray(static_cast<GLuint>(attrPos_));
-        glVertexAttribPointer(static_cast<GLuint>(attrPos_), 2, GL_FLOAT, GL_FALSE,
+    if (prog.attrPos >= 0) {
+        glEnableVertexAttribArray(static_cast<GLuint>(prog.attrPos));
+        glVertexAttribPointer(static_cast<GLuint>(prog.attrPos), 2, GL_FLOAT, GL_FALSE,
             4 * sizeof(GLfloat), reinterpret_cast<const void*>(0));
     }
-    if (attrTex_ >= 0) {
-        glEnableVertexAttribArray(static_cast<GLuint>(attrTex_));
-        glVertexAttribPointer(static_cast<GLuint>(attrTex_), 2, GL_FLOAT, GL_FALSE,
+    if (prog.attrTex >= 0) {
+        glEnableVertexAttribArray(static_cast<GLuint>(prog.attrTex));
+        glVertexAttribPointer(static_cast<GLuint>(prog.attrTex), 2, GL_FLOAT, GL_FALSE,
             4 * sizeof(GLfloat), reinterpret_cast<const void*>(2 * sizeof(GLfloat)));
     }
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);

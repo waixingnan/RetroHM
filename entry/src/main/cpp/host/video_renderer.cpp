@@ -79,24 +79,6 @@ static void ConvertSourceLine(const void* data, size_t pitch, unsigned y, unsign
     }
 }
 
-// 通道值 × 定点因子（256 = 1.0，CRT 荫罩可超 1.0）后夹紧到 0-255
-static inline uint32_t ScaleChannel(uint32_t channel, uint32_t factor)
-{
-    const uint32_t v = (channel * factor) >> 8;
-    return v > 255u ? 255u : v;
-}
-
-// 构建行因子字节查找表：lut[c] = (c * factor) >> 8（夹紧 0-255）。
-// 滤镜开启时每目标行最多构建一次（256 次乘法，成本可忽略），
-// 使内层缩放循环对每像素仅做 3 次查表，无乘法
-static inline void BuildRowLut(uint32_t factor, uint8_t* lut)
-{
-    for (unsigned c = 0; c < 256; ++c) {
-        const uint32_t v = (c * factor) >> 8;
-        lut[c] = static_cast<uint8_t>(v > 255u ? 255u : v);
-    }
-}
-
 VideoRenderer::~VideoRenderer()
 {
     // 模块卸载路径：释放 EGL/GL 资源；窗口归 XComponent 所有，不在此销毁
@@ -172,9 +154,8 @@ void VideoRenderer::SetScreenFilter(int filterId, double intensity)
     if (intensity > 1.0) {
         intensity = 1.0;
     }
-    filterId_.store(filterId, std::memory_order_relaxed);
-    filterIntensity_.store(intensity, std::memory_order_relaxed);
-    // GPU 路径共享同一组夹紧后的参数
+    // 滤镜只在 GPU 路径实现（gl_video_renderer 的 RetroArch GLSL 移植）；
+    // CPU 兜底路径只负责缩放，不重复实现滤镜
     gl_.SetScreenFilter(filterId, intensity);
     OH_LOG_INFO(LOG_APP, "screen filter: id %{public}d intensity %{public}.2f", filterId, intensity);
 }
@@ -396,79 +377,6 @@ void VideoRenderer::RenderFrame(const void* data, unsigned width, unsigned heigh
         }
     }
 
-    // ---- 画面滤镜因子表（每帧重建，成本 O(宽+高)；0 关闭走原直通路径） ----
-    const int filterId = filterId_.load(std::memory_order_relaxed);
-    const double intensity = filterIntensity_.load(std::memory_order_relaxed);
-    rowFactor_.assign(visHb, 256);
-    bool gridVertical = false;
-    uint32_t gridDarkF = 256;
-    if (filterId == 1 || filterId == 2) {
-        // 扫描线 / CRT 的行因子：每条源行内自上而下按 t² 曲线渐暗。
-        // CPU 兜底路径逐像素走字节查找表，只能压暗不能提亮（无 GPU 的 gain 补偿），
-        // EGL 不可用时整体亮度会比关闭滤镜略低
-        const double k = 220.0 * intensity; // 行底最深暗度（256 系）
-        for (unsigned j = 0; j < visHb; ++j) {
-            double sydF = srcStartY + static_cast<double>(j) * srcVisHd / static_cast<double>(visHb);
-            if (sydF > height - 1) {
-                sydF = height - 1;
-            }
-            const double t = sydF - std::floor(sydF); // 行内位置 0-1
-            rowFactor_[j] = static_cast<uint32_t>(256.0 - k * t * t);
-        }
-    } else if (filterId == 3) {
-        // 点阵：源行边界处的目标行压暗为网格横线；竖线仅处理稀疏网格列。
-        // 放大倍率过小（目标像素数不足源 1.5 倍，边界线密度接近逐行/逐列）时
-        // 跳过对应方向网格线，避免整屏均匀压暗
-        const double dark = 0.30 + 0.55 * intensity; // 网格线最深暗度
-        gridDarkF = static_cast<uint32_t>(256.0 * (1.0 - dark));
-        const bool gridHorizontal = static_cast<double>(visHb) > srcVisHd * 1.5;
-        gridVertical = static_cast<double>(visWb) > srcVisWd * 1.5;
-        unsigned prevSy = 0xFFFFFFFFu;
-        for (unsigned j = 0; j < visHb; ++j) {
-            double sydF = srcStartY + static_cast<double>(j) * srcVisHd / static_cast<double>(visHb);
-            if (sydF > height - 1) {
-                sydF = height - 1;
-            }
-            const unsigned sy = static_cast<unsigned>(sydF);
-            if (gridHorizontal && prevSy != 0xFFFFFFFFu && sy != prevSy) {
-                rowFactor_[j] = gridDarkF;
-            }
-            prevSy = sy;
-        }
-        // 网格竖线列索引（源列边界后的第一个目标列，约源列数个）+ 竖线暗度查找表
-        gridCols_.clear();
-        if (gridVertical) {
-            int32_t prevSx = -1;
-            for (unsigned i = 0; i < visWb; ++i) {
-                if (xMap_[i] != prevSx) {
-                    if (prevSx >= 0) {
-                        gridCols_.push_back(i);
-                    }
-                    prevSx = xMap_[i];
-                }
-            }
-        }
-        gridLut_.resize(256);
-        for (unsigned c = 0; c < 256; ++c) {
-            const uint32_t v = (c * gridDarkF) >> 8;
-            gridLut_[c] = static_cast<uint8_t>(v > 255u ? 255u : v);
-        }
-    }
-    if (filterId == 2) {
-        // CRT 的源列因子：按列相位（x%3）提亮本通道、压暗其余通道（RGB 荫罩）。
-        // 表宽为源分辨率（width 项），烤入行缓冲时每源行仅 width 次查表
-        const double s = 0.10 + 0.20 * intensity; // 荫罩强度
-        colFactorR_.resize(width);
-        colFactorG_.resize(width);
-        colFactorB_.resize(width);
-        for (unsigned x = 0; x < width; ++x) {
-            const unsigned phase = x % 3u; // 0:R 1:G 2:B
-            colFactorR_[x] = static_cast<uint32_t>(256.0 * ((phase == 0) ? (1.0 + 2.0 * s) : (1.0 - s)));
-            colFactorG_[x] = static_cast<uint32_t>(256.0 * ((phase == 1) ? (1.0 + 2.0 * s) : (1.0 - s)));
-            colFactorB_[x] = static_cast<uint32_t>(256.0 * ((phase == 2) ? (1.0 + 2.0 * s) : (1.0 - s)));
-        }
-    }
-
     // 上黑边
     for (unsigned j = 0; j < offYb; ++j) {
         uint32_t* row = px + static_cast<size_t>(j) * dstStridePx;
@@ -485,78 +393,37 @@ void VideoRenderer::RenderFrame(const void* data, unsigned width, unsigned heigh
         const unsigned sy = static_cast<unsigned>(syd);
         if (static_cast<int>(sy) != lastSy) {
             ConvertSourceLine(data, pitch, sy, width, fmt, lineBuf_.data());
-            if (filterId == 2) {
-                // CRT 荫罩列因子在源分辨率烤入行缓冲（每源行一次，width 量级），
-                // 替代目标分辨率逐像素乘法；荫罩提亮在此处即夹紧（高光削顶，视觉可接受）
-                uint32_t* lb = lineBuf_.data();
-                for (unsigned x = 0; x < width; ++x) {
-                    const uint32_t c = lb[x];
-                    lb[x] = 0xFF000000u
-                        | (ScaleChannel((c >> 16) & 0xFFu, colFactorB_[x]) << 16)
-                        | (ScaleChannel((c >> 8) & 0xFFu, colFactorG_[x]) << 8)
-                        | ScaleChannel(c & 0xFFu, colFactorR_[x]);
-                }
-            }
             lastSy = static_cast<int>(sy);
         }
         uint32_t* row = px + static_cast<size_t>(offYb + j) * dstStridePx;
         // 左黑边
         std::fill(row, row + offXb, 0xFF000000u);
-        // 缩放行（滤镜关闭：按列 run 单调填充，避免逐像素查表；
-        // 滤镜开启：行因子经 256 项字节查找表调制，内层无乘法）
+        // 缩放行：按列 run 单调填充（连续目标列映射同一源列时合并成一段）
         const uint32_t* srcLine = lineBuf_.data();
-        if (filterId == 0) {
-            const size_t runCount = runStart_.size();
-            for (size_t k = 0; k < runCount; ++k) {
-                const uint32_t v = srcLine[runSrc_[k]];
-                uint32_t* dst = row + offXb + runStart_[k];
-                uint32_t n = runLen_[k];
+        const size_t runCount = runStart_.size();
+        for (size_t k = 0; k < runCount; ++k) {
+            const uint32_t v = srcLine[runSrc_[k]];
+            uint32_t* dst = row + offXb + runStart_[k];
+            uint32_t n = runLen_[k];
 #if defined(__aarch64__)
-                // NEON 宽存储：16 字节/条指令，写吞吐约为逐像素 4 倍
-                const uint32x4_t v4 = vdupq_n_u32(v);
-                while (n >= 16) {
-                    vst1q_u32(dst, v4);
-                    vst1q_u32(dst + 4, v4);
-                    vst1q_u32(dst + 8, v4);
-                    vst1q_u32(dst + 12, v4);
-                    dst += 16;
-                    n -= 16;
-                }
-                while (n >= 4) {
-                    vst1q_u32(dst, v4);
-                    dst += 4;
-                    n -= 4;
-                }
+            // NEON 宽存储：16 字节/条指令，写吞吐约为逐像素 4 倍
+            const uint32x4_t v4 = vdupq_n_u32(v);
+            while (n >= 16) {
+                vst1q_u32(dst, v4);
+                vst1q_u32(dst + 4, v4);
+                vst1q_u32(dst + 8, v4);
+                vst1q_u32(dst + 12, v4);
+                dst += 16;
+                n -= 16;
+            }
+            while (n >= 4) {
+                vst1q_u32(dst, v4);
+                dst += 4;
+                n -= 4;
+            }
 #endif
-                while (n-- != 0) {
-                    *dst++ = v;
-                }
-            }
-        } else {
-            const uint32_t rowF = rowFactor_[j];
-            if (rowF != rowLutFactor_ || rowLut_.empty()) {
-                rowLut_.resize(256);
-                BuildRowLut(rowF, rowLut_.data());
-                rowLutFactor_ = rowF;
-            }
-            const uint8_t* lut = rowLut_.data();
-            for (unsigned i = 0; i < visWb; ++i) {
-                const uint32_t c = srcLine[xMap_[i]];
-                row[offXb + i] = 0xFF000000u
-                    | (static_cast<uint32_t>(lut[(c >> 16) & 0xFFu]) << 16)
-                    | (static_cast<uint32_t>(lut[(c >> 8) & 0xFFu]) << 8)
-                    | lut[c & 0xFFu];
-            }
-            if (filterId == 3 && gridVertical) {
-                const uint8_t* gl = gridLut_.data();
-                const uint32_t gridCount = static_cast<uint32_t>(gridCols_.size());
-                for (uint32_t gi = 0; gi < gridCount; ++gi) {
-                    const uint32_t c = row[offXb + gridCols_[gi]];
-                    row[offXb + gridCols_[gi]] = 0xFF000000u
-                        | (static_cast<uint32_t>(gl[(c >> 16) & 0xFFu]) << 16)
-                        | (static_cast<uint32_t>(gl[(c >> 8) & 0xFFu]) << 8)
-                        | gl[c & 0xFFu];
-                }
+            while (n-- != 0) {
+                *dst++ = v;
             }
         }
         // 右黑边

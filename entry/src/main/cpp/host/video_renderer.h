@@ -41,9 +41,9 @@ public:
     // （0 等比核心原始比例、1 4:3、2 16:9、3 拉伸铺满），下一帧实时生效
     void SetDisplayParams(double scale, int ratioMode);
 
-    // 设置画面滤镜（ArkTS setScreenFilter 转发），下一帧实时生效。
-    // filterId：0 关闭（直通）、1 扫描线、2 CRT（扫描线+RGB 荫罩）、3 点阵网格；
-    // intensity 滤镜强度（越界夹紧 0.05-1.0）
+    // 设置画面滤镜（ArkTS setScreenFilter 转发），仅 GPU 路径实现：
+    // filterId：0 关闭、1 扫描线、2 CRT、3 点阵；intensity 强度（越界夹紧 0.05-1.0）。
+    // CPU 兜底路径（EGL 不可用）只做缩放，不支持滤镜。
     void SetScreenFilter(int filterId, double intensity);
 
     // 设置纹理过滤（ArkTS setTextureFilter 转发）：true 双线性平滑 / false 最近邻。
@@ -69,8 +69,6 @@ private:
     std::atomic<uint32_t> surfaceH_ { 0 };        // surface 像素高（0 未知）
     std::atomic<double> displayScale_ { 1.0 };    // 画面缩放倍数（ArkTS setDisplay）
     std::atomic<int> ratioMode_ { 0 };            // 比例模式（0 等比 1 4:3 2 16:9 3 拉伸）
-    std::atomic<int> filterId_ { 0 };             // 画面滤镜（0 关 1 扫描线 2 CRT 3 点阵）
-    std::atomic<double> filterIntensity_ { 0.5 }; // 滤镜强度（0.05-1.0）
     unsigned bufWidth_ = 0;                       // 当前窗口缓冲宽
     unsigned bufHeight_ = 0;                      // 当前窗口缓冲高
 
@@ -90,20 +88,8 @@ private:
     std::vector<uint32_t> localBuf_; // 本地帧缓冲（像素计，stride 对齐）
     size_t localStridePx_ = 0;       // 本地缓冲行步长（像素）
 
-    // 滤镜因子表（定点 256 = 1.0；仅 RenderFrame 所在线程访问，每帧重建）。
-    // 性能设计：列方向因子在源分辨率烤入行缓冲（每源行一次，width 量级），
-    // 行方向因子经 256 项字节查找表作用（每行重建一次），
-    // 目标像素内层循环零乘法、无大表流式访问
-    std::vector<uint32_t> rowFactor_;   // 目标行因子（visH 项）：扫描线渐暗 / 点阵网格横线
-    std::vector<uint32_t> colFactorR_;  // 源列 R 通道因子（width 项）：CRT RGB 荫罩
-    std::vector<uint32_t> colFactorG_;  // 源列 G 通道因子
-    std::vector<uint32_t> colFactorB_;  // 源列 B 通道因子
-    std::vector<uint32_t> gridCols_;    // 点阵网格竖线所在目标列（每帧重建，约源列数个）
-    std::vector<uint8_t> rowLut_;       // 行因子字节查找表：lut[c] = c*rowF>>8
-    std::vector<uint8_t> gridLut_;      // 点阵竖线暗度字节查找表
-    uint32_t rowLutFactor_ = 0xFFFFFFFFu; // rowLut_ 已构建的行因子（哨兵表示未构建）
-
-    // GPU 渲染路径：优先接管缩放与滤镜；EGL 不可用时自动回退到本类的 CPU 路径
+    // GPU 渲染路径：优先接管缩放与滤镜（RetroArch GLSL 移植）；
+    // EGL 不可用时回退到本类的 CPU 路径（仅缩放，无滤镜）
     GlVideoRenderer gl_;
 };
 
