@@ -158,7 +158,7 @@
                    },
                    {
                        "name":  "about_intro_desc",
-                       "value":  "RetroHM is a local retro game emulator (GB/GBC, FC/NES, SFC/SNES, MD). All games, saves, and settings are stored locally on the device and can be used offline."
+                       "value":  "RetroHM is a local retro game emulator supporting GB/GBC, FC/NES and GBA. Games, save states, game snapshots and settings stay on your device and work offline. It also offers customizable on-screen controls, texture filtering, screen filters (scanlines/CRT/dot matrix), auto save/load and multi-language themes."
                    },
                    {
                        "name":  "about_intro_title",
