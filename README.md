@@ -51,13 +51,14 @@ devecocli run --skip-build
 
 完整源码、核心构建脚本与编译说明随每个发布版本提供：
 
-- 仓库地址：`<在此填写 GitHub / Gitee 仓库地址>`
+- 仓库地址：`https://github.com/waixingnan/RetroHM`
 
 ## 数据与隐私
 
-- 应用不联网（单机版不申请 INTERNET 权限）
-- ROM、存档、设置、封面缓存均保存在应用沙箱内
+- 应用不申请 INTERNET 权限，ROM、存档、设置、封面缓存均保存在应用沙箱内
+- 会员购买与恢复通过华为应用内支付（IAP）完成，涉及华为账号与交易记录，由华为提供服务
 - 卸载应用即清除全部本地数据
+- 隐私声明：https://agreement-drcn.hispace.dbankcloud.cn/index.html?lang=zh&agreementId=2095077694835315968
 
 ## 免责声明
 

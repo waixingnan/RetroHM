@@ -7,7 +7,6 @@
  */
 
 import { bundleManager } from '@kit.AbilityKit';
-import { MEMBERSHIP_DISABLED, unlockMembershipTemporarily } from '../common/MemberUtil';
 import { applyStatusBarColor } from '../common/StatusBarUtil';
 
 /** CoreCredit —— 内置模拟器核心条目 */
@@ -38,9 +37,6 @@ struct About {
   @Local versionName: string = '1.0.0';
   /** 当前按压的行 key（'' 无按压；驱动行高亮反馈） */
   @Local pressedKey: string = '';
-  // 「拾光模拟器」连点计数与上次点击时刻（2 秒内连点 5 次解锁会员限制 24 小时）
-  private titleTapCount: number = 0;
-  private titleLastTapMs: number = 0;
   // 本页路由栈（NavDestination onReady 时由系统注入）
   private navPathStack: NavPathStack = new NavPathStack();
 
@@ -56,25 +52,6 @@ struct About {
       })
       .catch(() => {
       });
-  }
-
-  /** 「拾光模拟器」点击：2 秒内连点 5 次临时解锁会员限制（24 小时后自动恢复） */
-  private onAppTitleTap(): void {
-    // 【会员收费已屏蔽】临时解锁入口不再生效
-    if (MEMBERSHIP_DISABLED) {
-      return;
-    }
-    const now = Date.now();
-    if (now - this.titleLastTapMs > 2000) {
-      this.titleTapCount = 0;
-    }
-    this.titleLastTapMs = now;
-    this.titleTapCount++;
-    if (this.titleTapCount >= 5) {
-      this.titleTapCount = 0;
-      unlockMembershipTemporarily(getContext(this).filesDir);
-      this.getUIContext().getPromptAction().showToast({ message: $r('app.string.about_dev_unlock_toast') });
-    }
   }
 
   /** 按压反馈：Down 记录按下行（行高亮），Up/Cancel 释放 */
@@ -93,34 +70,26 @@ struct About {
           // ---------- 应用信息：图标 / 名称 / 版本 ----------
           Column({ space: 10 }) {
             // 应用启动图标（分层图标：背景层 + 前景层合成，同桌面图标）
-            // Stack() {
-            //   Image($r('app.media.background'))
-            //     .width(72)
-            //     .height(72)
-            //     .objectFit(ImageFit.Cover)
-            //   Image($r('app.media.foreground'))
-            //     .width(72)
-            //     .height(72)
-            //     .objectFit(ImageFit.Cover)
-            // }
-            // .width(72)
-            // .height(72)
-            // .borderRadius(18)
-            // .clip(true)
-            // .margin({ top: 14 })
+            Stack() {
+              Image($r('app.media.background'))
+                .width(72)
+                .height(72)
+                .objectFit(ImageFit.Cover)
+              Image($r('app.media.foreground'))
+                .width(72)
+                .height(72)
+                .objectFit(ImageFit.Cover)
+            }
+            .width(72)
+            .height(72)
+            .borderRadius(18)
+            .clip(true)
+            .margin({ top: 14 })
 
             Text($r('app.string.about_app_name'))
               .fontSize(20)
               .fontWeight(FontWeight.Bold)
               .fontColor($r('app.color.text_primary'))
-              .backgroundColor(this.pressedKey === 'title' ? $r('app.color.item_pressed_background') : Color.Transparent)
-              .animation({ duration: PRESSED_DURATION, curve: Curve.FastOutSlowIn })
-              .onTouch((event: TouchEvent) => {
-                this.pressFeedback(event, 'title');
-              })
-              .onClick(() => {
-                this.onAppTitleTap();
-              })
 
             Text($r('app.string.about_version', this.versionName))
               .fontSize(13)

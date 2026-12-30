@@ -39,3 +39,12 @@
 *.app
 *.hap
 *.zip
+
+# 调试/诊断产物（不入库）
+/dfx-reports/
+/tmp-ui-recognize/
+/icon_backup/
+/mine_ui.json
+
+# 无用本地库备份（不入库）
+/entry/libs/

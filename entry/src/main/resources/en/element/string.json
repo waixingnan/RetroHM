@@ -12,129 +12,73 @@
                        "name":  "mine_language_desc",
                        "value":  "Follow system, Simplified Chinese, Traditional Chinese, English"
                    },
-                   {
+                                      {
                        "name":  "privacy_local_title",
-                       "value":  "RetroHM Privacy Policy"
+                       "value":  "Privacy Statement for RetroHM"
                    },
                    {
                        "name":  "privacy_local_effective",
                        "value":  "Effective date: %s"
                    },
                    {
+                       "name":  "privacy_local_updated",
+                       "value":  "Updated date: %s"
+                   },
+                   {
                        "name":  "privacy_local_intro",
-                       "value":  "Welcome to RetroHM (the App). We understand the importance of your personal information and treat it with a high duty of care. This policy explains how the App collects, uses, stores and protects information. The App is an offline application that does not connect to the Internet, and it does not upload or share any of your information."
+                       "value":  "RetroHM is an application provided to you by Zhu Qinghua (hereinafter referred to as \"we\") for a multi-platform retro game emulator built for HarmonyOS. This Privacy Statement is formulated by us to process your personal information.\n\nWe attach great importance to the protection of your personal information and privacy, and will provide corresponding security protection measures for your personal information in accordance with legal requirements and industry-mature security standards."
                    },
                    {
                        "name":  "privacy_sec1_title",
-                       "value":  "1. Information Collection"
+                       "value":  "1. How We Collect and Use Your Personal Information"
                    },
                    {
                        "name":  "privacy_sec1_p1",
-                       "value":  "To provide game features, and after obtaining your consent, the App collects necessary app settings information (such as vibration level, theme mode and screen filter preferences) while running in the background."
+                       "value":  "We use your personal information only where we have a legal basis. Under applicable laws, we may use your personal information based on your consent, as necessary to perform or enter into a contract with you, or as necessary to fulfill our legal obligations."
                    },
                    {
                        "name":  "privacy_sec1_p2",
-                       "value":  "This information is stored only in the local storage of your device. It is not uploaded to any server and is not linked to your identity. Apart from this, the App does not collect any other personal information."
+                       "value":  "1.1 Based on the fulfillment of legal obligations or other laws and regulations, we may process the following personal information about you:"
                    },
                    {
                        "name":  "privacy_sec1_p3",
-                       "value":  "Other data generated while the App runs (including game files you import, save states, favorites and thumbnail cache) is stored only in the local storage of your device."
+                       "value":  "To implement application functions, after obtaining your consent, we need to collect your transaction records while running in the background."
                    },
                    {
                        "name":  "privacy_sec2_title",
-                       "value":  "2. Use of Device Permissions"
+                       "value":  "2. Managing Your Personal Information"
                    },
                    {
                        "name":  "privacy_sec2_p1",
-                       "value":  "To provide the relevant features, the App requests only the following permission:"
-                   },
-                   {
-                       "name":  "privacy_sec2_p2",
-                       "value":  "Vibration permission (ohos.permission.VIBRATE): used for vibration feedback of on-screen game buttons."
-                   },
-                   {
-                       "name":  "privacy_sec2_p3",
-                       "value":  "The App does not request any other sensitive permissions (such as location, contacts, microphone or camera). When you actively select files or images through the system file picker or photo picker, access is granted temporarily by the system for that operation, and the App cannot read content you have not actively selected."
+                       "value":  "If you have further requests regarding your data subject rights or have any questions, comments or suggestions, you may contact us as described in the \"How to Contact Us\" section of this statement to exercise your relevant rights."
                    },
                    {
                        "name":  "privacy_sec3_title",
-                       "value":  "3. Third-Party Sharing, Entrusted Processing and Transfer"
+                       "value":  "3. Where and How Long Information Is Stored"
                    },
                    {
                        "name":  "privacy_sec3_p1",
-                       "value":  "The App does not share, entrust the processing of, or transfer your personal information to any third party, and does not engage in any form of personal information trading."
+                       "value":  "3.1 We undertake that, except as otherwise provided by laws and regulations, we will retain your information only for the shortest period necessary to achieve the purposes of processing."
+                   },
+                   {
+                       "name":  "privacy_sec3_p2",
+                       "value":  "3.2 The above information will be transmitted to and stored on servers located in mainland China."
                    },
                    {
                        "name":  "privacy_sec4_title",
-                       "value":  "4. Third-Party SDKs"
+                       "value":  "4. How to Contact Us"
                    },
                    {
                        "name":  "privacy_sec4_p1",
-                       "value":  "The App does not integrate any third-party SDK and contains no advertising, analytics or push notification components."
+                       "value":  "You may contact us through the following ways and exercise your relevant rights. We will reply as soon as possible."
                    },
                    {
-                       "name":  "privacy_sec5_title",
-                       "value":  "5. Managing Information"
-                   },
-                   {
-                       "name":  "privacy_sec5_p1",
-                       "value":  "You can change the app settings information collected by the App at any time within the App (such as vibration feedback, theme mode and screen filter)."
-                   },
-                   {
-                       "name":  "privacy_sec5_p2",
-                       "value":  "You can manage app data stored locally on your device in the following ways:"
-                   },
-                   {
-                       "name":  "privacy_sec5_p3",
-                       "value":  "Delete games, save states or favorites within the App;"
-                   },
-                   {
-                       "name":  "privacy_sec5_p4",
-                       "value":  "Clear the app data or uninstall the App through Settings > Apps and services > App management, which deletes all data stored on this device at once."
-                   },
-                   {
-                       "name":  "privacy_sec6_title",
-                       "value":  "6. Data Storage"
-                   },
-                   {
-                       "name":  "privacy_sec6_p1",
-                       "value":  "All of your data is stored only in the App sandbox directory on your device, located in mainland China (on the device itself). No cross-border data transfer occurs and no data is uploaded to cloud servers. After the App is uninstalled, local data is automatically cleared by the system."
-                   },
-                   {
-                       "name":  "privacy_sec7_title",
-                       "value":  "7. Protection of Minors"
-                   },
-                   {
-                       "name":  "privacy_sec7_p1",
-                       "value":  "The App attaches great importance to the protection of minors' personal information and strictly complies with applicable laws and regulations. The App stores only necessary app settings information locally and provides no paid or social features requiring real identity information, so minors can use it with confidence. If you are a guardian of a minor and have any questions about using the App, please contact us using the details in Section 8."
-                   },
-                   {
-                       "name":  "privacy_sec8_title",
-                       "value":  "8. Contact Us"
-                   },
-                   {
-                       "name":  "privacy_sec8_p1",
-                       "value":  "If you have any questions, comments or suggestions about this policy or personal information protection, please contact us as follows:"
-                   },
-                   {
-                       "name":  "privacy_sec8_p2",
+                       "name":  "privacy_sec4_p2",
                        "value":  "Email: zhuqinghua_9@163.com"
                    },
                    {
-                       "name":  "privacy_sec8_p3",
-                       "value":  "Responsible entity: Zhu Qinghua"
-                   },
-                   {
-                       "name":  "privacy_sec8_p4",
-                       "value":  "We will generally reply within 15 business days after receiving your feedback."
-                   },
-                   {
-                       "name":  "privacy_sec9_title",
-                       "value":  "9. Effectiveness and Updates"
-                   },
-                   {
-                       "name":  "privacy_sec9_p1",
-                       "value":  "This policy takes effect on %s. If the policy changes, we will present the revised text with an app version update."
+                       "name":  "privacy_sec4_p3",
+                       "value":  "If you are not satisfied with our reply, especially when the processing of personal information infringes your lawful rights and interests, you may also seek resolution through external channels such as filing a lawsuit with a competent people's court, or complaining to an industry self-regulatory association or the relevant government regulatory authority. You may also ask us about information on possible complaint channels."
                    },
                    {
                        "name":  "EntryAbility_label",

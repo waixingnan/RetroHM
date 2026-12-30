@@ -33,7 +33,7 @@ export function defaultAppSettings(): AppSettingsData {
     vibrationEnabled: true,
     vibrationLevel: 'mid',
     themeMode: 'auto',
-    fetchArtwork: true,
+    fetchArtwork: false,
     gameDisplayMode: 'list',
     showFps: true,
     avatarIndex: -1,
@@ -64,8 +64,8 @@ export function loadAppSettings(filesDir: string): AppSettingsData {
     if (raw.themeMode === 'auto' || raw.themeMode === 'dark' || raw.themeMode === 'light') {
       result.themeMode = raw.themeMode;
     }
-    if (raw.fetchArtwork === false) {
-      result.fetchArtwork = false;
+    if (raw.fetchArtwork === true) {
+      result.fetchArtwork = true;
     }
     if (raw.gameDisplayMode === 'list' || raw.gameDisplayMode === 'grid') {
       result.gameDisplayMode = raw.gameDisplayMode;

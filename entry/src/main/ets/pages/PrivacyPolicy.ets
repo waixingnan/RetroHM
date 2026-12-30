@@ -1,6 +1,7 @@
 /*
  * pages/PrivacyPolicy.ets —— 隐私政策页（Navigation 子页，路由表 name=PrivacyPolicy）
- * 职责：本地静态渲染《拾光模拟器隐私协议》（单机版：不联网、不收集任何个人信息）。
+ * 职责：本地静态渲染《拾光模拟器隐私协议》，文案与 AGC「隐私声明托管服务」最新协议同步
+ * （agreementId=2095077694835315968）。
  * 【单机版改造】原以 Web 组件在线加载应用市场「隐私声明托管服务」隐私政策页面的实现
  * 已整体屏蔽（见下方各处块注释），恢复联网版时取消注释并移除本地静态渲染部分即可。
  */
@@ -13,7 +14,7 @@ import { privacyManager } from '@kit.AppGalleryKit';
 
 /** 降级隐私声明链接（AGC 隐私声明托管服务生成，与标准化隐私弹窗内容一致） */
 // 【单机版改造】在线链接随 Web 实现一并屏蔽（已同步 AGC 后台最新协议 agreementId）
-// const FALLBACK_PRIVACY_URL = 'https://agreement-drcn.hispace.dbankcloud.cn/index.html?lang=zh&agreementId=2097781944975629056';
+// const FALLBACK_PRIVACY_URL = 'https://agreement-drcn.hispace.dbankcloud.cn/index.html?lang=zh&agreementId=2095077694835315968';
 
 /** PrivacySection —— 协议章节（章节标题 + 段落列表；文案走多语言资源） */
 interface PrivacySection {
@@ -21,10 +22,12 @@ interface PrivacySection {
   paragraphs: ResourceStr[];
 }
 
-/** 协议生效日期（与 AGC「隐私声明托管」后台修订发布后的生效日期保持一致） */
+/** 协议生效日期（与 AGC「隐私声明托管」后台修订发布后的生效日期 2026.11.30 保持一致） */
 const PRIVACY_EFFECTIVE_DATE: string = '2026-11-30';
+/** 协议更新日期（与 AGC「隐私声明托管」后台最新协议的更新日期保持一致） */
+const PRIVACY_UPDATED_DATE: string = '2026-11-30';
 
-/** 协议章节（单机版本地静态渲染；内容与 AGC「隐私声明托管」后台协议保持同源一致） */
+/** 协议章节（本地静态渲染；按 AGC「隐私声明托管」最新协议 2095077694835315968 同步） */
 const PRIVACY_SECTIONS: PrivacySection[] = [
   {
     title: $r('app.string.privacy_sec1_title'),
@@ -38,56 +41,21 @@ const PRIVACY_SECTIONS: PrivacySection[] = [
     title: $r('app.string.privacy_sec2_title'),
     paragraphs: [
       $r('app.string.privacy_sec2_p1'),
-      $r('app.string.privacy_sec2_p2'),
-      $r('app.string.privacy_sec2_p3'),
     ],
   },
   {
     title: $r('app.string.privacy_sec3_title'),
     paragraphs: [
       $r('app.string.privacy_sec3_p1'),
+      $r('app.string.privacy_sec3_p2'),
     ],
   },
   {
     title: $r('app.string.privacy_sec4_title'),
     paragraphs: [
       $r('app.string.privacy_sec4_p1'),
-    ],
-  },
-  {
-    title: $r('app.string.privacy_sec5_title'),
-    paragraphs: [
-      $r('app.string.privacy_sec5_p1'),
-      $r('app.string.privacy_sec5_p2'),
-      $r('app.string.privacy_sec5_p3'),
-      $r('app.string.privacy_sec5_p4'),
-    ],
-  },
-  {
-    title: $r('app.string.privacy_sec6_title'),
-    paragraphs: [
-      $r('app.string.privacy_sec6_p1'),
-    ],
-  },
-  {
-    title: $r('app.string.privacy_sec7_title'),
-    paragraphs: [
-      $r('app.string.privacy_sec7_p1'),
-    ],
-  },
-  {
-    title: $r('app.string.privacy_sec8_title'),
-    paragraphs: [
-      $r('app.string.privacy_sec8_p1'),
-      $r('app.string.privacy_sec8_p2'),
-      $r('app.string.privacy_sec8_p3'),
-      $r('app.string.privacy_sec8_p4'),
-    ],
-  },
-  {
-    title: $r('app.string.privacy_sec9_title'),
-    paragraphs: [
-      $r('app.string.privacy_sec9_p1'),
+      $r('app.string.privacy_sec4_p2'),
+      $r('app.string.privacy_sec4_p3'),
     ],
   },
 ];
@@ -137,6 +105,9 @@ struct PrivacyPolicy {
               .fontWeight(FontWeight.Bold)
               .fontColor($r('app.color.text_primary'))
             Text($r('app.string.privacy_local_effective', PRIVACY_EFFECTIVE_DATE))
+              .fontSize(12)
+              .fontColor($r('app.color.text_secondary'))
+            Text($r('app.string.privacy_local_updated', PRIVACY_UPDATED_DATE))
               .fontSize(12)
               .fontColor($r('app.color.text_secondary'))
           }
