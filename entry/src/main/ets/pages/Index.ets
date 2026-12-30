@@ -884,6 +884,7 @@ struct Index {
             GameTab({
               romList: this.romList,
               favoriteNames: this.favoriteNames,
+              isMember: this.isMember,
               displayMode: this.gameDisplayMode,
               topInset: this.safeTop + 56,
               bottomInset: this.safeBottom + 64,

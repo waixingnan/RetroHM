@@ -50,6 +50,8 @@ export struct RomCard {
   @Param selectMode: boolean = false;
   /** 多选模式下本卡片是否已选中 */
   @Param selected: boolean = false;
+  /** 是否显示「会员解锁」标记（非会员的 GBA 游戏卡片） */
+  @Param showMemberTag: boolean = false;
   /** 长按菜单是否展示「多选删除」入口（宿主支持批量删除时为 true） */
   @Param multiSelectEnabled: boolean = false;
   /** 长按菜单「多选删除」：进入多选模式并选中当前卡片 */
@@ -276,12 +278,25 @@ export struct RomCard {
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .width('100%')
-        Text(`${extensionOf(this.rom.name).toUpperCase()} · ${formatSize(this.rom.size)}`)
-          .fontSize(10)
-          .fontColor($r('app.color.text_secondary'))
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .width('100%')
+        Row({ space: 4 }) {
+          Text(`${extensionOf(this.rom.name).toUpperCase()} · ${formatSize(this.rom.size)}`)
+            .fontSize(10)
+            .fontColor($r('app.color.text_secondary'))
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .layoutWeight(1)
+          if (this.showMemberTag) {
+            // 与详情页存档槽同款的「会员解锁」标签
+            Text($r('app.string.detail_slot_member_tag'))
+              .fontSize(9)
+              .fontColor('#A66A00')
+              .padding({ left: 5, right: 5, top: 1, bottom: 1 })
+              .borderRadius(4)
+              .backgroundColor('#33FFC53D')
+          }
+        }
+        .width('100%')
+        .alignItems(VerticalAlign.Center)
       }
       .alignItems(HorizontalAlign.Start)
       .padding({ left: 2, right: 2, top: 7 })

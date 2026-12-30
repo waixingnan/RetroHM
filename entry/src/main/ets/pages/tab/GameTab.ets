@@ -14,6 +14,7 @@ import { RomEntry, RomCategory, ROM_CATEGORIES } from '../../common/RomLibraryUt
 import { extensionOf } from '../../common/GameUtil';
 import { RomRow } from '../component/RomRow';
 import { RomCard } from '../component/RomCard';
+import { MEMBERSHIP_DISABLED, isDevUnlocked } from '../../common/MemberUtil';
 import { window } from '@kit.ArkUI';
 
 /** 按压反馈时长 */
@@ -25,6 +26,8 @@ export struct GameTab {
   @Param romList: RomEntry[] = [];
   /** 收藏的 ROM 文件名列表（星标状态来源） */
   @Param favoriteNames: string[] = [];
+  /** 是否已是终身会员（宿主页持有并随购买/恢复刷新；非会员 GBA 游戏打「会员解锁」标记） */
+  @Param isMember: boolean = false;
   /** 点击 ROM：打开详情页 */
   @Event onOpenRom: (rom: RomEntry) => void = (rom: RomEntry) => {
   };
@@ -59,6 +62,8 @@ export struct GameTab {
   @Local gridColumns: number = 2;
   /** 按压中的元素 key（驱动多选栏按钮按压反馈） */
   @Local pressedKey: string = '';
+  /** 是否处于开发者临时解锁期（关于页连点解锁，进入页面时读取一次） */
+  @Local devUnlocked: boolean = false;
   /** 主窗口引用（aboutToDisappear 时解绑尺寸监听） */
   private mainWindow?: window.Window;
 
@@ -72,8 +77,19 @@ export struct GameTab {
   }
 
   aboutToAppear(): void {
+    this.devUnlocked = isDevUnlocked(getContext(this).filesDir);
     this.setupGridColumns();
     this.rebuildCategoryRoms();
+  }
+
+  /** GBA 运行是否被会员限制（与 MemberUtil.isMemberFeatureLocked 判断一致） */
+  private gbaLocked(): boolean {
+    return !MEMBERSHIP_DISABLED && !this.isMember && !this.devUnlocked;
+  }
+
+  /** 该 ROM 是否显示「会员解锁」标记：非会员且为 GBA 游戏 */
+  private showMemberTagOf(rom: RomEntry): boolean {
+    return this.gbaLocked() && extensionOf(rom.name) === 'gba';
   }
 
   /** romList 变化（导入/删除/刷新）时重建各分类缓存 */
@@ -266,6 +282,7 @@ export struct GameTab {
             RomCard({
               rom: rom,
               favoriteNames: this.favoriteNames,
+              showMemberTag: this.showMemberTagOf(rom),
               selectMode: this.multiSelect,
               selected: this.selectedNames.indexOf(rom.name) >= 0,
               multiSelectEnabled: true,
@@ -298,6 +315,7 @@ export struct GameTab {
             RomRow({
               rom: rom,
               favoriteNames: this.favoriteNames,
+              showMemberTag: this.showMemberTagOf(rom),
               selectMode: this.multiSelect,
               selected: this.selectedNames.indexOf(rom.name) >= 0,
               multiSelectEnabled: true,

@@ -191,7 +191,7 @@ export struct MineTab {
 
           // 身份昵称 + 换头像提示
           Column() {
-            Text($r('app.string.mine_guest'))
+            Text(this.isMember ? $r('app.string.mine_member') : $r('app.string.mine_guest'))
               .fontSize(17)
               .fontWeight(FontWeight.Medium)
               .fontColor($r('app.color.text_primary'))

@@ -51,6 +51,8 @@ export struct RomRow {
   @Param selectMode: boolean = false;
   /** 多选模式下本行是否已选中 */
   @Param selected: boolean = false;
+  /** 是否显示「会员解锁」标记（非会员的 GBA 游戏列表项） */
+  @Param showMemberTag: boolean = false;
   /** 长按菜单是否展示「多选删除」入口（宿主支持批量删除时为 true） */
   @Param multiSelectEnabled: boolean = false;
   /** 长按菜单「多选删除」：进入多选模式并选中当前行 */
@@ -270,9 +272,21 @@ export struct RomRow {
             .borderRadius(4)
             .backgroundColor($r('app.color.accent_primary'))
         }
-        Text(formatSize(this.rom.size))
-          .fontSize(12)
-          .fontColor($r('app.color.text_secondary'))
+        Row({ space: 4 }) {
+          Text(formatSize(this.rom.size))
+            .fontSize(12)
+            .fontColor($r('app.color.text_secondary'))
+          if (this.showMemberTag) {
+            // 与详情页存档槽同款的「会员解锁」标签
+            Text($r('app.string.detail_slot_member_tag'))
+              .fontSize(9)
+              .fontColor('#A66A00')
+              .padding({ left: 5, right: 5, top: 1, bottom: 1 })
+              .borderRadius(4)
+              .backgroundColor('#33FFC53D')
+          }
+        }
+        .alignItems(VerticalAlign.Center)
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)

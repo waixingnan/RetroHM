@@ -985,6 +985,10 @@
                         "value":  "Guest"
                     },
                     {
+                        "name":  "mine_member",
+                        "value":  "Lifetime Member"
+                    },
+                    {
                         "name":  "mine_change_avatar_hint",
                         "value":  "Tap avatar to change"
                     },

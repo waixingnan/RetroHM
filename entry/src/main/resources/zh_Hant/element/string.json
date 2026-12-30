@@ -985,6 +985,10 @@
                         "value":  "訪客"
                     },
                     {
+                        "name":  "mine_member",
+                        "value":  "永久會員"
+                    },
+                    {
                         "name":  "mine_change_avatar_hint",
                         "value":  "點擊頭像可更換"
                     },
