@@ -23,6 +23,8 @@ HarmonyOS 本地复古游戏模拟器，基于 libretro 核心，所有游戏、
 
 环境：DevEco Studio 6.x / HarmonyOS SDK API 23。
 
+首次构建前，请将 `build-profile.template.json5` 复制为 `build-profile.json5`，并在 DevEco Studio 中配置本机签名证书（仓库不包含任何签名证书与密钥）。
+
 ```bash
 # 构建 HAP
 devecocli build
